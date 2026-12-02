@@ -93,6 +93,10 @@ class DockScheduler:
         """Register *cb* to be called when this scheduler becomes idle."""
         self._idle_cbs.append(cb)
 
+    def is_busy(self) -> bool:
+        """True while any submitted worker is still in flight."""
+        return bool(self._inflight)
+
     # ------------------------------------------------------------------
     # Public API
     # ------------------------------------------------------------------
@@ -108,8 +112,8 @@ class DockScheduler:
 
         Parameters
         ----------
-        dock_name:  Stable dock object-name string (from the ``_DOCK_*``
-                    constants in MainWindow) used to track generations.
+        dock_name:  Stable dock object-name string (from the ``DOCK_*``
+                    constants in :mod:`spectUI.docks`) used to track generations.
         compute_fn: Zero-argument callable; returns the precomputed data.
                     Called on a pool thread, must NOT touch Qt objects.
         on_done:    ``callback(result)`` called on the **main thread** with

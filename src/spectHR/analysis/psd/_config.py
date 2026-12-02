@@ -16,6 +16,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Dict, Literal
 
+from spectHR.analysis.psd._autoregressive import AutoregressiveOptions
 from spectHR.analysis.psd._carspan import CarspanOptions
 from spectHR.analysis.psd._lombscargle import LombscargleOptions
 from spectHR.analysis.psd._welch import WelchOptions
@@ -34,7 +35,9 @@ __all__ = [
 # Type aliases
 # ---------------------------------------------------------------------------
 
-Algorithm = Literal["welch", "lombscargle", "carspan", "carspan_strict"]
+Algorithm = Literal[
+    "welch", "lombscargle", "autoregressive", "carspan", "carspan_strict"
+]
 MeanConvention = Literal["harmonic", "arithmetic"]
 
 
@@ -193,6 +196,11 @@ class PsdMethod:
     algorithm: Algorithm = "carspan"
     bands: Dict[str, BandSpec] = field(default_factory=_default_bands)
     alpha_ci: float = 0.05
+    plot_units: str = "mMI²/Hz"
+    """Display-unit hint for **every** PSD method: ``"mMI²/Hz"`` (normalised)
+    or ``"ms²/Hz"`` (raw). The single source of truth, driven by the workspace
+    ``FrequencyAnalysis.plot_units`` setting; the per-method options bundles no
+    longer carry their own units field."""
     mean_convention: MeanConvention = "harmonic"
     """Mean rate convention for the events²/Hz → mMI²/Hz conversion.
     ``"harmonic"`` (= ``T/N``) is the manual definition; ``"arithmetic"``
@@ -201,6 +209,7 @@ class PsdMethod:
 
     welch: WelchOptions = field(default_factory=WelchOptions)
     lombscargle: LombscargleOptions = field(default_factory=LombscargleOptions)
+    autoregressive: AutoregressiveOptions = field(default_factory=AutoregressiveOptions)
     carspan: CarspanOptions = field(default_factory=CarspanOptions)
 
     detrend_lambda: float = 0.0

@@ -88,6 +88,9 @@ _DEFAULT: dict = {
         "lombscargle": {
             "nfreqs": 100, "fmin_floor": 0.0001,
         },
+        "autoregressive": {
+            "fs": 4.0, "order": 16, "nfreqs": 512,
+        },
         "confidence_interval_alpha": 0.05,
         "detrend":        False,
         "detrend_lambda": 500.0,
@@ -115,6 +118,9 @@ _DEFAULT: dict = {
     },
     "PrsaAnalysis": {
         "prsa_window": 30,
+    },
+    "Export": {
+        "vector_line_font_scale": 0.5,
     },
     "Profiles": {
         "window (sec)":       30.0,
@@ -269,6 +275,20 @@ class Parameters(WorkspaceView):
         path = self.output_dir / context if context else self.output_dir
         path.mkdir(parents=True, exist_ok=True)
         return path
+
+    @property
+    def export_line_font_scale(self) -> float:
+        """Line-width / font multiplier for vector plot exports (SVG/PDF/EPS).
+
+        Values below 1 make the exported lines and fonts thinner and smaller,
+        which reads better when a plot authored for a small on-screen tile is
+        viewed large (a fullscreen browser SVG or a fit-to-window PDF).
+        """
+        exp = self._ws.get("Export", {}) or {}
+        try:
+            return float(exp.get("vector_line_font_scale", 1.0))
+        except (TypeError, ValueError):
+            return 1.0
 
     @property
     def directories(self) -> dict:

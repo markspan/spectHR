@@ -36,6 +36,8 @@ from enum import Flag, auto
 from PySide6.QtCore import QObject
 from PySide6.QtWidgets import QWidget
 
+from spectUI.dock_protocol import DataDock, TimelineDock
+
 
 class DataChange(Flag):
     """What part of the session changed (a dock declares which it depends on)."""
@@ -75,19 +77,26 @@ class DataCoordinator(QObject):
     # Registration
     # ------------------------------------------------------------------
 
-    def register(self, widget: QWidget, depends: DataChange) -> None:
+    def register(self, widget: DataDock, depends: DataChange) -> None:
         """Register *widget* to be refreshed when *depends* changes.
 
-        The widget must implement ``refresh()`` and (being a ``QWidget``)
-        ``isVisible()``.
+        The widget must satisfy the :class:`~spectUI.dock_protocol.DataDock`
+        contract (``set_session`` / ``apply_config`` / ``refresh`` /
+        ``isVisible``).  A dock missing any of those fails here, at
+        registration, rather than silently doing nothing at runtime.
         """
+        if not isinstance(widget, DataDock):
+            raise TypeError(
+                f"{type(widget).__name__} does not satisfy the DataDock contract "
+                "(needs set_session, apply_config, refresh, isVisible)."
+            )
         self._entries.append(_Entry(widget, depends))
 
-    def register_timeline(self, widget) -> None:
+    def register_timeline(self, widget: TimelineDock) -> None:
         """Register a timeline dock so its window stays in sync with siblings.
 
-        The widget must expose ``viewChanged`` (signal), ``current_window()``
-        and ``apply_window(x_min, x_max)``, the :class:`TimelineView` contract.
+        The widget must satisfy :class:`~spectUI.dock_protocol.TimelineDock`
+        (``viewChanged`` signal, ``current_window()`` and ``apply_window``).
         """
         self._timelines.append(widget)
         widget.viewChanged.connect(lambda w=widget: self._sync_window(w))
@@ -163,6 +172,34 @@ class DataCoordinator(QObject):
             break
         if widget in self._timelines and self._shared_window is not None:
             widget.apply_window(*self._shared_window)
+
+    def ensure_ready(self, widgets=None) -> None:
+        """Bring docks up to date so their figures are computed and drawn.
+
+        Applies the pending session to any dock that was hidden when the
+        session arrived (and so never computed), and refreshes any dock left
+        dirty by a change while hidden, exactly what :meth:`widget_shown` does,
+        but eagerly for a set of docks (or every registered dock when *widgets*
+        is ``None``).  Used before exporting plots, so a dock the user never
+        opened still produces its figure.  Docks already current are untouched.
+
+        Grid docks compute on a background thread, so this only *starts* their
+        work; the caller waits for :meth:`~spectUI.widgets.grid.base.EpochGridView.is_busy`
+        to clear before reading the figures.
+        """
+        if self._session is None:
+            return
+        targets = set(widgets) if widgets is not None else None
+        for entry in self._entries:
+            if targets is not None and entry.widget not in targets:
+                continue
+            if entry.needs_session:
+                entry.needs_session = False
+                entry.dirty = False
+                entry.widget.set_session(self._session, self._config)
+            elif entry.dirty:
+                entry.dirty = False
+                entry.widget.refresh()
 
     # ------------------------------------------------------------------
     # Window sync

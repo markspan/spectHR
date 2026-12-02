@@ -1,27 +1,27 @@
 # Copyright (C) 2025 Mark Span <m.m.span@rug.nl>
 # SPDX-License-Identifier: GPL-3.0-or-later
-import re
+"""
+The generic, workspace-driven parameters editor.
+
+:class:`ParametersEditorDialog` reads every non-directory section of the
+workspace dict and presents it as editable panels grouped into tabs.  Leaf
+widgets come from :mod:`spectUI.widgets.workspace_editor.field_widgets`.
+"""
+import copy
 from typing import Any
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
-    QAbstractItemView,
     QApplication,
     QCheckBox,
-    QColorDialog,
     QComboBox,
     QDialog,
     QDialogButtonBox,
-    QFileDialog,
     QGridLayout,
     QGroupBox,
     QHBoxLayout,
     QLabel,
     QLineEdit,
-    QListWidget,
-    QListWidgetItem,
-    QPushButton,
     QScrollArea,
     QSizePolicy,
     QStyle,
@@ -30,89 +30,13 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-# ======================================================================
-# Existing dialog - directory editor (unchanged)
-# ======================================================================
-
-
-class DirectorySelectorDialog(QDialog):
-    """
-    Dialog for editing the Directories section of the workspace.
-
-    Accepts workspace["Directories"] as input, returns a flat dict with
-    the three directory keys that the caller merges back into
-    workspace["Directories"].
-    """
-
-    def __init__(self, directories: dict, parent=None):
-        super().__init__(parent)
-        self.setWindowTitle("Directory Settings")
-        self.setModal(True)
-        self.resize(600, 300)
-        self.setWindowIcon(
-            QApplication.style().standardIcon(getattr(QStyle, "SP_DirIcon"))
-        )
-
-        self.data_dir_edit = QLineEdit(directories.get("DataDirectory", ""))
-        self.cache_dir_edit = QLineEdit(directories.get("CacheDirectory", ""))
-        self.output_dir_edit = QLineEdit(directories.get("OutputDirectory", ""))
-
-        self.data_dir_button = QPushButton("...")
-        self.cache_dir_button = QPushButton("...")
-        self.output_dir_button = QPushButton("...")
-
-        self.data_dir_button.clicked.connect(
-            lambda: self.select_directory(self.data_dir_edit)
-        )
-        self.cache_dir_button.clicked.connect(
-            lambda: self.select_directory(self.cache_dir_edit)
-        )
-        self.output_dir_button.clicked.connect(
-            lambda: self.select_directory(self.output_dir_edit)
-        )
-
-        layout = QVBoxLayout()
-        layout.addWidget(QLabel("Data Directory:"))
-        self.add_directory_row(layout, self.data_dir_edit, self.data_dir_button)
-        layout.addWidget(QLabel("Cache Directory:"))
-        self.add_directory_row(layout, self.cache_dir_edit, self.cache_dir_button)
-        layout.addWidget(QLabel("Output Directory:"))
-        self.add_directory_row(layout, self.output_dir_edit, self.output_dir_button)
-
-        self.ok_button = QPushButton("OK")
-        self.cancel_button = QPushButton("Cancel")
-        self.ok_button.clicked.connect(self.accept)
-        self.cancel_button.clicked.connect(self.reject)
-
-        button_layout = QHBoxLayout()
-        button_layout.addWidget(self.ok_button)
-        button_layout.addWidget(self.cancel_button)
-        layout.addLayout(button_layout)
-        self.setLayout(layout)
-
-    def add_directory_row(self, layout, line_edit, button):
-        row = QHBoxLayout()
-        row.addWidget(line_edit)
-        row.addWidget(button)
-        layout.addLayout(row)
-
-    def select_directory(self, line_edit):
-        directory = QFileDialog.getExistingDirectory(self, "Select Directory")
-        if directory:
-            line_edit.setText(directory)
-
-    def get_directories(self) -> dict:
-        """Return the edited directory values as a flat dict."""
-        return {
-            "DataDirectory": self.data_dir_edit.text(),
-            "CacheDirectory": self.cache_dir_edit.text(),
-            "OutputDirectory": self.output_dir_edit.text(),
-        }
-
-
-# ======================================================================
-# New dialog - dynamic parameters editor
-# ======================================================================
+from spectUI.widgets.workspace_editor.field_widgets import (
+    _AdaptiveBandWidget,
+    _BandMultiSelectWidget,
+    _ColorButton,
+    _label,
+    _make_bool_checkbox,
+)
 
 # Keys whose sections are handled by other dialogs or are not editable here
 _EXCLUDED_SECTIONS = {"Directories"}
@@ -125,7 +49,7 @@ _EXCLUDED_SECTIONS = {"Directories"}
 _TAB_LAYOUT: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("General Settings",     ("CardioParameters", "RespirationAnalysis",
                               "Calibration", "IcgAnalysis", "PrsaAnalysis",
-                              "Logging")),
+                              "Export", "Logging")),
     ("PSD Settings",         ("FrequencyAnalysis",)),
     ("Profile Settings",     ("Profiles",)),
     ("Spectrogram Settings", ("Spectrogram",)),
@@ -135,7 +59,7 @@ _TAB_LAYOUT: tuple[tuple[str, tuple[str, ...]], ...] = (
 # Known enumeration choices for specific leaf keys
 _ENUM_CHOICES: dict[str, list[str]] = {
     # Leaf-key enumerations (apply wherever the key appears)
-    "method": ["carspan", "carspan_strict", "welch", "lombscargle"],
+    "method": ["carspan", "carspan_strict", "welch", "lombscargle", "autoregressive"],
     "window": ["hamming", "hann", "blackman", "bartlett", "boxcar", "quadratic"],
     "filter_type": ["highpass", "lowpass", "bandpass"],
     # Path-specific enumerations (override the leaf entry above for that
@@ -190,258 +114,112 @@ _ENUM_CHOICES: dict[str, list[str]] = {
     "RespirationAnalysis.rsa_rejection_mode": ["none", "strict"],
 }
 
-def _label(key: str) -> str:
-    """Turn a snake_case or camelCase key into a human-readable label.
 
-    Keys that already contain a space or a parenthesis are treated as
-    *pre-formatted* - the workspace author chose that spelling for the
-    dialog and we round-trip it untouched. Without that early return,
-    ``.title()`` would mangle ``"window (sec)"`` into ``"Window (Sec)"``
-    and re-title other unit-bearing keys in surprising ways.
-    """
-    # Pre-formatted key - already laid out the way the author wants it
-    # shown. Bypass camelCase/snake_case splitting and title-casing.
-    if " " in key or "(" in key or ")" in key:
-        return key
-
-    # camelCase, words
-    s = re.sub(r"([a-z])([A-Z])", r"\1 \2", key)
-    # underscores, spaces
-    s = s.replace("_", " ")
-    return s.title()
-
-
-# ----------------------------------------------------------------------
-# Colour-picker button used by the bands matrix
-# ----------------------------------------------------------------------
-
-
-class _ColorButton(QPushButton):
-    """
-    Push button that doubles as a colour swatch and a colour picker.
-
-    The button's *text* is the colour string itself (e.g. ``"darkgreen"``
-    or ``"#aa3322"``) - that way the surrounding ``ParametersEditorDialog``
-    can read the value via ``widget.text()`` exactly like a ``QLineEdit``,
-    no special-casing required.
-
-    Clicking the button opens a ``QColorDialog`` seeded with the current
-    colour. On accept the new colour is stored as ``#rrggbb`` (the format
-    Qt returns) and the swatch is repainted via the stylesheet.
-    """
-
-    def __init__(self, initial: str, parent: QWidget | None = None) -> None:
-        super().__init__(parent)
-        self._color: str = str(initial) if initial is not None else ""
-        self.setMinimumWidth(110)
-        self._refresh()
-        self.clicked.connect(self._pick)
-
-    # --- internal -----------------------------------------------------
-
-    def _refresh(self) -> None:
-        """Re-paint the button so its background reflects ``self._color``."""
-        qc = QColor(self._color) if self._color else QColor()
-        self.setText(self._color)
-        if qc.isValid():
-            # Pick a foreground colour with enough contrast so the colour
-            # name stays readable on top of the swatch. Standard ITU-R
-            # BT.601 luma; the 128 threshold is the usual midpoint.
-            r, g, b, _ = qc.getRgb()
-            luma = 0.299 * r + 0.587 * g + 0.114 * b
-            fg = "black" if luma > 128 else "white"
-            self.setStyleSheet(
-                "QPushButton {"
-                f" background-color: {self._color};"
-                f" color: {fg};"
-                " border: 1px solid #888;"
-                " padding: 4px;"
-                "}"
-            )
-        else:
-            # Invalid / empty value - keep the system look so the user
-            # notices the field is unset.
-            self.setStyleSheet("")
-
-    def _pick(self) -> None:
-        """Open ``QColorDialog`` and store whatever the user picks."""
-        seed = QColor(self._color) if QColor(self._color).isValid() else QColor("white")
-        chosen = QColorDialog.getColor(seed, self, "Pick a band colour")
-        if chosen.isValid():
-            # ``name()`` returns ``#rrggbb`` - universally accepted by
-            # both matplotlib and Qt, even though the original workspace
-            # may have used SVG colour names like ``"darkgreen"``.
-            self._color = chosen.name()
-            self._refresh()
-
-
-# ----------------------------------------------------------------------
-# Bool dropdown - used wherever a workspace value is a Python bool
-# ----------------------------------------------------------------------
-
-
-def _make_bool_checkbox(value: bool) -> QCheckBox:
-    """Build a checkbox for a boolean workspace value.
-
-    ``get_parameters`` reads ``.isChecked()`` directly, so no string
-    coercion is needed on the read path.
-    """
-    cb = QCheckBox()
-    cb.setChecked(bool(value))
-    return cb
-
-
-# ----------------------------------------------------------------------
-# Multi-selector - used by Profile Settings to pick which bands to plot
-# ----------------------------------------------------------------------
-
-
-class _AdaptiveBandWidget(QWidget):
-    """Single-band adaptive-tracking selector: dropdown + half-width fields.
-
-    Renders as one row:
-
-        [- none - v]   below rp (Hz): [0.04]   above rp (Hz): [0.04]
-
-    The dropdown lists every band in the universe plus a "- none -"
-    sentinel. Only one band can be adaptive at a time - physiologically,
-    adaptive tracking makes sense only for the respiratory band (HF),
-    not for multiple bands simultaneously.
-
-    The half-width fields are disabled when "- none -" is selected.
-
-    ``get_value()`` returns a dict with zero or one entry that round-trips
-    directly into ``workspace["Profiles"]["adaptive_bands"]``:
-
-        {}                                          # none selected
-        {"HF": {"lower half-width (Hz)": 0.04,
-                "upper half-width (Hz)": 0.04}}     # HF selected
-    """
-
-    _LOW_KEY   = "lower half-width (Hz)"
-    _HIGH_KEY  = "upper half-width (Hz)"
-    _DEFAULT   = 0.04
-    _NONE_TEXT = "- none -"
-
-    def __init__(
-        self,
-        current: dict,
-        universe: list[str],
-        parent: QWidget | None = None,
-    ) -> None:
-        super().__init__(parent)
-        layout = QHBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(6)
-        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Minimum)
-
-        # Resolve current single selection (take first entry if dict has
-        # more than one - legacy multi-band workspaces are collapsed here).
-        current_name  = next(iter(current), None)
-        current_entry = current.get(current_name, {}) if current_name else {}
-        low_val  = float(current_entry.get(self._LOW_KEY,  self._DEFAULT))
-        high_val = float(current_entry.get(self._HIGH_KEY, self._DEFAULT))
-
-        # Dropdown: "- none -" first, then band names in universe order.
-        self._combo = QComboBox()
-        self._combo.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
-        self._combo.addItem(self._NONE_TEXT)
-        for name in universe:
-            self._combo.addItem(name)
-
-        if current_name and current_name in universe:
-            self._combo.setCurrentIndex(self._combo.findText(current_name))
-        else:
-            self._combo.setCurrentIndex(0)
-
-        # Half-width fields - enabled only when a band is selected.
-        active = current_name is not None and current_name in universe
-        self._lbl_low  = QLabel("below rp (Hz):")
-        self._low_edit = QLineEdit(str(low_val))
-        self._low_edit.setMaximumWidth(60)
-
-        self._lbl_high  = QLabel("above rp (Hz):")
-        self._high_edit = QLineEdit(str(high_val))
-        self._high_edit.setMaximumWidth(60)
-
-        for w in (self._lbl_low, self._low_edit, self._lbl_high, self._high_edit):
-            w.setEnabled(active)
-
-        self._combo.currentIndexChanged.connect(self._on_selection_changed)
-
-        for w in (self._combo, self._lbl_low, self._low_edit,
-                  self._lbl_high, self._high_edit):
-            layout.addWidget(w)
-        layout.addStretch()
-
-    def _on_selection_changed(self, index: int) -> None:
-        enabled = index > 0   # index 0 is "- none -"
-        for w in (self._lbl_low, self._low_edit, self._lbl_high, self._high_edit):
-            w.setEnabled(enabled)
-
-    def get_value(self) -> dict:
-        """Return the workspace-ready dict for ``Profiles.adaptive_bands``."""
-        if self._combo.currentIndex() == 0:
-            return {}
-        name = self._combo.currentText()
-        try:
-            low = float(self._low_edit.text())
-        except ValueError:
-            low = self._DEFAULT
-        try:
-            high = float(self._high_edit.text())
-        except ValueError:
-            high = self._DEFAULT
-        return {name: {self._LOW_KEY: low, self._HIGH_KEY: high}}
-
-
-class _BandMultiSelectWidget(QListWidget):
-    """Tick-box list of band names; ticked items round-trip as a list.
-
-    Each row carries a Qt check-box (``ItemIsUserCheckable``) so users
-    pick bands by ticking them rather than by row-selecting them - the
-    selection mode is explicitly disabled so the highlight bar doesn't
-    fight with the check-state.
-
-    Populated from the live set of band names (the keys of
-    ``FrequencyAnalysis.bands``) so the user can only pick bands that
-    actually exist. The initial list is whatever the workspace had
-    saved, intersected with the universe - silently dropping any stale
-    names left over after a band rename.
-
-    ``ParametersEditorDialog`` recognises this widget type in its
-    ``get_parameters`` value-extraction loop and reads the ticked rows
-    as a Python ``list[str]``.
-    """
-
-    def __init__(
-        self,
-        selected: list[str],
-        universe: list[str],
-        parent: QWidget | None = None,
-    ) -> None:
-        super().__init__(parent)
-        # Tick-boxes carry the state; row selection would just confuse
-        # the visual signal of which bands are picked.
-        self.setSelectionMode(QAbstractItemView.NoSelection)
-        self.setMinimumHeight(55)
-        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Minimum)
-        selected_set = set(selected or [])
-        for name in universe:
-            item = QListWidgetItem(name)
-            item.setFlags(item.flags() | Qt.ItemIsUserCheckable)
-            item.setCheckState(
-                Qt.Checked if name in selected_set else Qt.Unchecked
-            )
-            self.addItem(item)
-
-    def selected_names(self) -> list[str]:
-        """Return the currently-ticked band names in display order."""
-        return [
-            self.item(i).text()
-            for i in range(self.count())
-            if self.item(i).checkState() == Qt.Checked
-        ]
+# Per-setting help text shown as a hover tooltip.  Keyed by the leaf key
+# (applies wherever that key appears) or by the full dotted path (which wins
+# over the leaf entry, for keys whose meaning differs between sections).  The
+# built-in default value is appended automatically, so these strings describe
+# only what the parameter does, never its default.
+_FIELD_HELP: dict[str, str] = {
+    # Cardio: IBI classification / R-peak detection
+    "window_length": "Beats in the centred rolling window used for the local IBI "
+                     "mean and SD that drive artefact classification.",
+    "n_std": "Threshold width in standard deviations: an IBI outside "
+             "mean +/- n_std x SD is flagged short or long.",
+    "max_ibi_sec": "Absolute ceiling in seconds; IBIs longer than this are labelled "
+                   "too-long and excluded from the rolling statistics.",
+    "min_peak_distance_ms": "Refractory period for R-peak detection: the minimum "
+                            "spacing between successive beats.",
+    "filter_type": "ECG prefilter applied before R-peak detection (highpass removes "
+                   "baseline wander).",
+    "filter_cutoff": "Cutoff frequency (Hz) of the ECG prefilter.",
+    "display_filtered": "Show the filtered ECG in the preprocessing plot instead of "
+                        "the raw signal.",
+    # Respiration / RSA
+    "per_epoch": "Detect breath phases separately within each epoch (re-runs the "
+                 "accelerometer PCA per epoch).",
+    "rsa_lag_s": "Lag of the Grossman peak-to-valley RSA window; lower it for fast "
+                 "heart rates (children).",
+    "rsa_overlay": "Which RSA series to overlay: rsa (NaN for invalid breaths) or "
+                   "rsa0 (zero-filled).",
+    "rsp_source": "Respiration source for ICG recordings: the thoracic-impedance "
+                  "signal or the accelerometer chest-wall surrogate.",
+    "rsa_rejection_mode": "Breath rejection for Grossman RSA: none, or strict "
+                          "(VU-AMS-style irregular-IBI / rate guards).",
+    # Calibration
+    "bp_scale": "Blood-pressure calibration slope: mmHg = bp_scale x raw + bp_zero.",
+    "bp_zero": "Blood-pressure calibration offset in mmHg.",
+    # ICG / PRSA
+    "b_point_guard_ms": "Guard zone (ms) before the C-point excluded from the ICG "
+                        "B-point search.",
+    "prsa_window": "Half-window in beats each side of the PRSA anchor, for "
+                   "Deceleration / Acceleration Capacity.",
+    # Export
+    "vector_line_font_scale": "Multiplier for line widths and fonts in exported "
+        "vector plots (SVG / PDF / EPS). Below 1 makes them thinner and smaller, "
+        "which reads better when a small plot is viewed large (a fullscreen "
+        "browser SVG or a fit-to-window PDF). PNG is unaffected (set its detail "
+        "with DPI).",
+    # Logging
+    "level": "Minimum severity shown in the log dock and console.",
+    # Frequency analysis, top level
+    "method": "PSD estimation algorithm for the HRV spectrum.",
+    "plot_units": "Display unit for every PSD method: normalised mMI2/Hz or raw ms2/Hz.",
+    "confidence_interval_alpha": "Significance level of the PSD confidence interval "
+                                 "(0.05 = 95% CI).",
+    "detrend": "Apply Tarvainen smoothness-priors detrending to the tachogram before "
+               "the Welch / Lomb-Scargle / autoregressive methods.",
+    "detrend_lambda": "Detrending strength lambda; larger values remove slower trends.",
+    "log_band_power": "Apply a natural log to each band-power value (CARSPAN acLn), "
+                      "conditioning them for parametric statistics.",
+    "low": "Lower edge of the frequency band (Hz).",
+    "high": "Upper edge of the frequency band (Hz).",
+    "color": "Plot colour for this band.",
+    # CARSPAN
+    "FrequencyAnalysis.carspan.freq_resolution": "Frequency resolution (Hz) of the "
+                                                 "CARSPAN display grid.",
+    "FrequencyAnalysis.carspan.signal": "CARSPAN input: a unit-impulse event train "
+                                        "(events) or the IBI-amplitude DFT (ibi_amplitude).",
+    "FrequencyAnalysis.carspan.window": "Taper applied before the CARSPAN DFT.",
+    "FrequencyAnalysis.carspan.smooth_for_display": "Apply a 3-point moving average to "
+        "the displayed spectrum only; band powers use the unsmoothed spectrum.",
+    "FrequencyAnalysis.carspan.dc_removal": "Subtract a reference-grid DC term to limit "
+        "low-frequency spectral leakage (events signal only).",
+    # Welch
+    "fs": "Resampling frequency (Hz) the uneven IBI series is interpolated onto before "
+          "the transform.",
+    "nperseg": "Samples per Welch segment; larger gives finer resolution but fewer "
+               "averages.",
+    "noverlap": "Overlap in samples between successive Welch segments.",
+    "nfft": "FFT length; zero-pads each segment when larger than nperseg.",
+    "FrequencyAnalysis.welch.window": "Welch window: hann, or quadratic (the VU-DAMS "
+                                      "parabolic window).",
+    # Lomb-Scargle
+    "nfreqs": "Number of frequency points evaluated across the band range.",
+    "fmin_floor": "Lower frequency floor (Hz) of the Lomb-Scargle grid.",
+    # Autoregressive
+    "order": "Autoregressive (Burg) model order; 10 to 20 is the usual "
+             "short-term-HRV range.",
+    # Profiles / Spectrogram / Transfer (shared leaf keys)
+    "window (sec)": "Length in seconds of the sliding analysis window.",
+    "step (sec)": "Step in seconds between successive sliding windows.",
+    "smooth_for_display": "Smooth the displayed curve only (plot cosmetic).",
+    "adaptive_source": "Source of the breathing frequency used for adaptive band "
+                       "tracking.",
+    "smooth_breath_freq": "Smooth the per-window breathing-frequency estimate.",
+    "show_respiration_overlay": "Overlay the breathing-frequency trace on the "
+                                "spectrogram.",
+    "colormap": "Colour map for the spectrogram tiles.",
+    "input_signal": "Transfer-function input: blood pressure (baroreflex) or "
+                    "respiration (RSA); the output is always IBI/HR.",
+    "min_coherence": "Coherence floor; a band's gain and phase are masked where "
+                     "coherence falls below it.",
+    "f_min": "Lower frequency (Hz) of the transfer analysis.",
+    "f_max": "Upper frequency (Hz) of the transfer analysis.",
+    "phase_view": "Phase display: wrapped to (-pi, pi] or unwrapped.",
+    "show_coherence_threshold": "Draw the coherence-threshold line on the transfer plot.",
+    "coherence_mask_alpha": "Opacity of the shading over low-coherence regions.",
+}
 
 
 # ----------------------------------------------------------------------
@@ -482,6 +260,16 @@ class ParametersEditorDialog(QDialog):
         # QLineEdit / QPushButton (.text()), QComboBox (.currentText()),
         # _BandMultiSelectWidget (.selected_names()).
         self._widgets: dict[str, tuple[QWidget, Any]] = {}
+
+        # Nested sub-section group boxes, keyed by dotted path (e.g.
+        # "FrequencyAnalysis.welch").  The PSD tab uses these to grey out the
+        # method-specific sections that don't apply to the chosen PSD method.
+        self._section_groups: dict[str, QWidget] = {}
+
+        # Field labels, keyed by the same dotted path as _widgets, so a field
+        # and its label can be greyed together (e.g. the carspan knobs the
+        # carspan_strict preset overrides).
+        self._field_labels: dict[str, QWidget] = {}
 
         # Universe of band names - looked up here so the editor's
         # widget-builder helpers can offer it to the band multiselect.
@@ -546,6 +334,140 @@ class ParametersEditorDialog(QDialog):
         outer = QVBoxLayout(self)
         outer.addWidget(tabs)
         outer.addWidget(buttons)
+
+        # PSD tab: grey out the method-specific sections that don't apply to
+        # the currently-selected PSD method (must run after every group exists).
+        self._wire_psd_method_sections()
+
+        # Hover tooltips: explain each setting and show its default.
+        self._apply_tooltips()
+
+    # ------------------------------------------------------------------
+    # PSD tab: enable only the chosen method's settings
+    # ------------------------------------------------------------------
+
+    #: FrequencyAnalysis sub-sections that are method-specific.  Everything
+    #: else under FrequencyAnalysis (bands, plot_units, detrend,
+    #: confidence_interval_alpha, log_band_power) applies to every method and is
+    #: never greyed.
+    _PSD_METHOD_SECTIONS: tuple[str, ...] = (
+        "welch", "lombscargle", "autoregressive", "carspan",
+    )
+
+    #: CARSPAN leaf settings the ``carspan_strict`` preset overrides, so they
+    #: have no influence under strict and are greyed within the carspan group:
+    #:   signal          -> forced to "ibi_amplitude"
+    #:   freq_resolution -> forced to 0.01
+    #:   window          -> ignored (strict uses the Pascal index taper)
+    #:   dc_removal      -> ignored (mean subtraction removes DC at signal level)
+    #: ``smooth_for_display`` is carried over from the user's setting, so it
+    #: stays active.
+    _CARSPAN_STRICT_LOCKED: tuple[str, ...] = (
+        "signal", "freq_resolution", "window", "dc_removal",
+    )
+
+    @classmethod
+    def _active_psd_section(cls, method_value: str) -> "str | None":
+        """Return the FrequencyAnalysis sub-section *method_value* uses.
+
+        ``carspan_strict`` is a preset of the carspan engine, so it shares the
+        ``carspan`` section.
+        """
+        if method_value in ("carspan", "carspan_strict"):
+            return "carspan"
+        if method_value in cls._PSD_METHOD_SECTIONS:
+            return method_value
+        return None
+
+    def _wire_psd_method_sections(self) -> None:
+        """Drive the method-specific PSD group boxes from the method combo.
+
+        Only the selected method's sub-section stays enabled; the others are
+        greyed out (their values are preserved, just shown as inactive).  A
+        no-op when the workspace carries no ``FrequencyAnalysis.method`` combo.
+        """
+        entry = self._widgets.get("FrequencyAnalysis.method")
+        if entry is None:
+            return
+        combo = entry[0]
+        if not isinstance(combo, QComboBox):
+            return
+
+        def _apply() -> None:
+            value = combo.currentData(Qt.UserRole)
+            if value is None:
+                value = combo.currentText()
+            value = str(value)
+            active = self._active_psd_section(value)
+            for section in self._PSD_METHOD_SECTIONS:
+                group = self._section_groups.get(f"FrequencyAnalysis.{section}")
+                if group is not None:
+                    group.setEnabled(section == active)
+            # Within the (shared) carspan section, the carspan_strict preset
+            # fixes most knobs, so grey the ones it overrides; plain carspan
+            # leaves them all editable.
+            strict = value == "carspan_strict"
+            for field in self._CARSPAN_STRICT_LOCKED:
+                self._set_field_enabled(
+                    f"FrequencyAnalysis.carspan.{field}", not strict
+                )
+
+        combo.currentIndexChanged.connect(lambda _idx: _apply())
+        _apply()
+
+    def _set_field_enabled(self, path: str, enabled: bool) -> None:
+        """Enable or grey a leaf field and its label together (if present)."""
+        entry = self._widgets.get(path)
+        if entry is not None:
+            entry[0].setEnabled(enabled)
+        label = self._field_labels.get(path)
+        if label is not None:
+            label.setEnabled(enabled)
+
+    # ------------------------------------------------------------------
+    # Hover tooltips: explain each setting and show its default
+    # ------------------------------------------------------------------
+
+    def _apply_tooltips(self) -> None:
+        """Set a hover tooltip on every field and its label.
+
+        The text is the parameter's help string from :data:`_FIELD_HELP` with
+        the built-in default appended; a field with neither help nor a known
+        default gets no tooltip.
+        """
+        from spectUI.parameters import Parameters
+        defaults = Parameters.default().to_dict()
+        for path, (widget, _orig) in self._widgets.items():
+            tip = self._tooltip_for(path, defaults)
+            if not tip:
+                continue
+            widget.setToolTip(tip)
+            label = self._field_labels.get(path)
+            if label is not None:
+                label.setToolTip(tip)
+
+    def _tooltip_for(self, path: str, defaults: dict) -> str:
+        """Compose the tooltip for *path*: help text plus the default value."""
+        leaf = path.rsplit(".", 1)[-1]
+        help_text = _FIELD_HELP.get(path) or _FIELD_HELP.get(leaf) or ""
+        default = self._lookup(defaults, path)
+        if default is None:
+            return help_text
+        shown = "on" if default is True else "off" if default is False else str(default)
+        if help_text:
+            return f"{help_text}  (default: {shown})"
+        return f"Default: {shown}"
+
+    @staticmethod
+    def _lookup(tree: dict, path: str):
+        """Walk *tree* by the dotted *path*; return the scalar leaf or None."""
+        node = tree
+        for part in path.split("."):
+            if isinstance(node, dict) and part in node:
+                node = node[part]
+            else:
+                return None
+        return node if isinstance(node, (str, int, float, bool)) else None
 
     def _build_tab(self, workspace: dict, section_keys: list[str]) -> QWidget:
         """Build one tab pane - a vertical scroll of section group boxes."""
@@ -626,6 +548,7 @@ class ParametersEditorDialog(QDialog):
                         self._widgets[mp] = (w, mv)
                         label_txt = self._LABEL_ALIASES.get(mp, _label(mk))
                         lbl = QLabel(label_txt + ":")
+                        self._field_labels[mp] = lbl
                         if i == 0:
                             lbl.setMinimumWidth(160)
                         else:
@@ -656,6 +579,7 @@ class ParametersEditorDialog(QDialog):
                 layout.addLayout(row)
             elif isinstance(value, dict):
                 sub_group = self._make_group(key, value, prefix=path)
+                self._section_groups[path] = sub_group
                 layout.addWidget(sub_group)
             elif self._is_band_list_path(path):
                 # ``Profiles.bands`` is a list of band names the profile
@@ -682,6 +606,7 @@ class ParametersEditorDialog(QDialog):
                 row = QHBoxLayout()
                 label_txt = self._LABEL_ALIASES.get(path, _label(key))
                 label = QLabel(label_txt + ":")
+                self._field_labels[path] = label
                 label.setMinimumWidth(160)
                 label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
                 row.addWidget(label)
@@ -768,6 +693,8 @@ class ParametersEditorDialog(QDialog):
         "FrequencyAnalysis.welch.fs":     ["nperseg", "noverlap", "nfft"],
         # PSD - Lomb-Scargle (both on one line)
         "FrequencyAnalysis.lombscargle.nfreqs": ["fmin_floor"],
+        # PSD - Autoregressive (all three on one line)
+        "FrequencyAnalysis.autoregressive.fs": ["order", "nfreqs"],
     }
 
     # Per-path display-label overrides. Workspace key stays untouched
@@ -775,11 +702,12 @@ class ParametersEditorDialog(QDialog):
     # remapped. Useful when the editor reads better with a different
     # phrasing than the underlying field name.
     _LABEL_ALIASES: dict[str, str] = {
-        "FrequencyAnalysis.detrend":           "smoothness-priors detrend",
-        "FrequencyAnalysis.detrend_lambda":    "detrend λ (Tarvainen 2002)",
-        "FrequencyAnalysis.plot_units":        "plot units (all PSD methods)",
-        "FrequencyAnalysis.log_band_power":    "log band power (ln, CARSPAN acLn)",
-        "CardioParameters.EcgPreprocessing.display_filtered": "show filtered ECG in plot",
+        "FrequencyAnalysis.detrend":           "Smoothness-Priors Detrend",
+        "FrequencyAnalysis.detrend_lambda":    "Detrend λ (Tarvainen 2002)",
+        "FrequencyAnalysis.plot_units":        "Plot Units (All PSD Methods)",
+        "FrequencyAnalysis.log_band_power":    "Log Band Power (ln, CARSPAN acLn)",
+        "CardioParameters.EcgPreprocessing.display_filtered": "Show Filtered ECG In Plot",
+        "Export.vector_line_font_scale":       "Line/Font Scale (SVG, PDF, EPS)",
     }
 
     # Path whose value is the adaptive-bands dict. Rendered by
@@ -992,8 +920,6 @@ class ParametersEditorDialog(QDialog):
         The caller can pass this straight to ``SaveWorkspace()`` or merge it
         into the live workspace with ``_deep_merge``.
         """
-        import copy
-
         result = copy.deepcopy(workspace)
 
         for path, (widget, original) in self._widgets.items():
