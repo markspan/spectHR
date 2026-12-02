@@ -24,9 +24,11 @@ spectrograms and respiration→HR transfer functions.
 
 Ground-truth references for algorithm / feature parity, most authoritative first:
 
-- **The `V2` branch**, the working reference implementation being ported (see
-  the parity note under [the data model](#the-data-model-srcspecthrsession));
-  read it with `git show V2:<path>`.
+- **The `main` branch**, the repository's default branch and the working
+  reference implementation (see the branch note under
+  [the data model](#the-data-model-srcspecthrsession)); read it with
+  `git show main:<path>`. The former `V2` branch has been retired and deleted
+  from the remote, so do not reference it.
 - **Original CARSPAN Delphi/Pascal sources**,
   `G:\My Drive\Source_23-01-2013work` (outside the repo): `Carspan.dpr` plus the
   `*.pas` / `*.dfm` units the Python port descends from. The authoritative
@@ -82,10 +84,11 @@ normalisation, downsampling for rendering) but never signal processing.
 (see `spectHR/analysis/registry.py`) per active epoch → a `MetricsTable`.
 `AnalysisConfig`/`WorkspaceView` are the typed settings layer.
 
-> The `development` branch ports the old V2 functionality onto this immutable
-> `Session` API. The **`V2` branch is the reference** for feature parity, when
-> a feature "should look like V2", read the V2 source (`git show V2:<path>`).
-> PRs target `V2` per repo config, but day-to-day work lands on `development`.
+> **`main` is the default and reference branch.** Releases are cut from it,
+> PRs target it, and in-app GitHub links (`spectUI/metric_links.py`) point at
+> it. The old `V2` branch was retired and deleted from the remote; code comments
+> that say "the V2 way" describe the legacy behaviour the port reproduces, not a
+> branch you can read. Day-to-day work may land on `development` first.
 
 ## UI layout (`src/spectUI/`)
 
@@ -144,8 +147,13 @@ tests can isolate to a temp `.ini`.
   (set `USERPROFILE`/`HOME`) so they don't write a real `~/workspace.json`.
 - **Commit messages:** write to a file and `git commit -F _commit_msg.txt`
   (here-strings/`-m` mangle multi-line/UTF-8 messages here). End with the
-  `Co-Authored-By: Claude …` trailer. Work lands on `development`; commit
-  incrementally, tests green first.
+  `Co-Authored-By: Claude …` trailer. Work lands on `development` or a feature
+  branch and is merged into `main`; commit incrementally, tests green first.
+- **Releases:** push a `bump-X.Y.Z` tag (or reuse `bump` for an automatic patch
+  bump) on a `main` commit. `.github/workflows/release.yml` then rewrites
+  `src/spectHR/_version.py`, commits that to `main`, tags `vX.Y.Z`, builds the
+  Nuitka Windows/macOS/Linux bundles and publishes the GitHub Release. Do not
+  edit `_version.py` by hand.
 - **Example data:** `ExampleData/`, `example1.EVT`/`.nff` (ECG+BP+RESP, no
   ICG), `ExampleData/data/VU-AMS_5fs_example_data.edf` (has ICG=`dzdt-[vuams]`
   + raw accel `mxr/myr/mzr` → exercises PEP and per-epoch accel-PCA breathing).
