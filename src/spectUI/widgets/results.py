@@ -10,24 +10,33 @@ takes an :class:`~spectHR.session.AnalysisConfig` built from the *workspace*,
 so every analysis setting (PSD method, bands, RSA rejection, BP calibration,
 B-point guard) flows straight into the numbers, the widget computes nothing
 itself.
+
+Presentation (:class:`~spectUI.widgets.results_model.MetricsTableModel`):
+metrics as rows grouped by family (default) or epochs as rows (the CSV's
+shape), labelled headings with units, per-metric precision, a metric filter,
+and Ctrl+C to copy the selection with its headings as tab-separated text.
+Right-click a metric heading for its description and source.
 """
 from __future__ import annotations
 
 import re
 from pathlib import Path
 
-import numpy as np
 from platformdirs import user_documents_dir
 from PySide6.QtCore import Qt, QUrl, Signal
-from PySide6.QtGui import QDesktopServices
+from PySide6.QtGui import QDesktopServices, QGuiApplication, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
+    QAbstractItemView,
+    QComboBox,
     QFileDialog,
     QHBoxLayout,
+    QHeaderView,
+    QLabel,
+    QLineEdit,
     QMenu,
     QMessageBox,
     QPushButton,
-    QTableWidget,
-    QTableWidgetItem,
+    QTableView,
     QVBoxLayout,
     QWidget,
 )
@@ -35,6 +44,7 @@ from PySide6.QtWidgets import (
 from spectHR.session import AnalysisConfig, Session
 from spectUI.icons import Icon, load_icon
 from spectUI.plot_worker import DockScheduler
+from spectUI.widgets.results_model import Layout, MetricsTableModel
 
 
 class ResultsTableWidget(QWidget):
@@ -48,28 +58,65 @@ class ResultsTableWidget(QWidget):
         super().__init__(parent)
         self._session: Session | None = None
         self._config = None
-        #: Metric column names in display order (header section 0 is "epoch").
-        self._columns: list[str] = []
         # The table is heavy (PEP ensemble + RSA + PSD per epoch), so it is
         # computed off the UI thread; a stale generation is discarded when a
         # newer edit supersedes it.
         self._scheduler = DockScheduler()
+        self._last_table = None
 
+        self.model = MetricsTableModel(self)
+        self.model.set_tooltip_provider(self._metric_description)
+        from spectHR.analysis.exporter import ERROR_CELL_TEXT
+        self.model.set_error_text(ERROR_CELL_TEXT)
+        self.model.modelReset.connect(self._after_reset)
+
+        # ---- toolbar: layout, filter, export --------------------------------
+        self._layout_box = QComboBox()
+        self._layout_box.addItems([mode.value for mode in Layout])
+        self._layout_box.setToolTip("Metrics down the side (report) or across (as in the CSV)")
+        self._layout_box.currentIndexChanged.connect(
+            lambda i: self.model.set_layout(list(Layout)[i]))
+        self._filter = QLineEdit()
+        self._filter.setPlaceholderText("Filter metrics…")
+        self._filter.setClearButtonEnabled(True)
+        self._filter.setMaximumWidth(240)
+        self._filter.textChanged.connect(self.model.set_filter)
         self._export_btn = QPushButton(load_icon(Icon.EXPORT_RESULTS), "Export…")
         self._export_btn.setToolTip("Write the table (CSV) and all per-epoch data (HDF5)")
         self._export_btn.clicked.connect(self.export)
         bar = QHBoxLayout()
         bar.setContentsMargins(6, 4, 6, 0)
+        bar.addWidget(QLabel("Layout"))
+        bar.addWidget(self._layout_box)
+        bar.addSpacing(12)
+        bar.addWidget(self._filter)
         bar.addStretch()
         bar.addWidget(self._export_btn)
 
-        self.table = QTableWidget()
-        self.table.setEditTriggers(QTableWidget.NoEditTriggers)
+        # ---- the table -------------------------------------------------------
+        self.table = QTableView()
+        self.table.setModel(self.model)
+        self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.table.setSelectionMode(QAbstractItemView.ExtendedSelection)
         self.table.setAlternatingRowColors(True)
-        # Right-click a column header to open the metric's description / source.
-        header = self.table.horizontalHeader()
-        header.setContextMenuPolicy(Qt.CustomContextMenu)
-        header.customContextMenuRequested.connect(self._header_menu)
+        self.table.setWordWrap(False)
+        self.table.verticalHeader().setDefaultAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+        # Row headings are metric names: regular weight, left-aligned (the app
+        # stylesheet makes headings bold, which is too heavy for 60 rows).
+        self.table.verticalHeader().setStyleSheet(
+            "QHeaderView::section { font-weight: normal; padding: 2px 8px; }")
+        self.table.verticalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
+        self.table.horizontalHeader().setDefaultAlignment(Qt.AlignCenter)
+        # Right-click a metric heading to open its description / source.
+        for header, orientation in ((self.table.horizontalHeader(), Qt.Horizontal),
+                                    (self.table.verticalHeader(), Qt.Vertical)):
+            header.setContextMenuPolicy(Qt.CustomContextMenu)
+            header.customContextMenuRequested.connect(
+                lambda pos, h=header, o=orientation: self._header_menu(h, o, pos))
+        copy = QShortcut(QKeySequence.Copy, self.table)
+        copy.setContext(Qt.WidgetWithChildrenShortcut)
+        copy.activated.connect(self.copy_selection)
+
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addLayout(bar)
@@ -112,7 +159,9 @@ class ResultsTableWidget(QWidget):
         self._scheduler.submit("results", compute, self._on_table, self._on_error)
 
     def _on_table(self, table) -> None:
-        self._populate(table.labels, table.columns, table.values, table.error_mask)
+        self._last_table = table
+        self.model.set_power_unit(self._power_unit())
+        self.model.set_table(table)
 
     @staticmethod
     def _on_error(exc: Exception) -> None:
@@ -218,17 +267,9 @@ class ResultsTableWidget(QWidget):
             return docs.get(resolved[0])
         return None
 
-    def _column_for_section(self, section: int) -> str | None:
-        """Metric name for a header *section* (section 0 is the epoch column)."""
-        idx = section - 1
-        if 0 <= idx < len(self._columns):
-            return self._columns[idx]
-        return None
-
-    def _header_menu(self, pos) -> None:
-        """Right-click a metric header: open its description / source on GitHub."""
-        header = self.table.horizontalHeader()
-        col = self._column_for_section(header.logicalIndexAt(pos))
+    def _header_menu(self, header, orientation, pos) -> None:
+        """Right-click a metric heading: open its description / source on GitHub."""
+        col = self.model.metric_at(orientation, header.logicalIndexAt(pos))
         if not col:
             return
         from spectUI.metric_links import (
@@ -260,48 +301,49 @@ class ResultsTableWidget(QWidget):
             )
         menu.exec(header.mapToGlobal(pos))
 
-    def _populate(
-        self,
-        labels,
-        columns: list[str],
-        values: np.ndarray,
-        error_mask: np.ndarray | None = None,
-    ) -> None:
-        self.table.clear()
-        self._columns = list(columns)
-        self.table.setRowCount(len(labels))
-        self.table.setColumnCount(1 + len(columns))
-        self.table.setHorizontalHeaderLabels(["epoch", *columns])
+    # ------------------------------------------------------------------
+    # Presentation helpers
+    # ------------------------------------------------------------------
 
-        # Header tooltips: the docstring of each metric's calculation (V2) shows
-        # on hover, with a hint that the header is right-clickable for the docs.
-        docs = self._metric_docs()
-        for c, col in enumerate(columns):
-            header = self.table.horizontalHeaderItem(c + 1)
-            if header is not None:
-                tip = self._column_tooltip(col, docs)
-                hint = "Right-click to open the description"
-                header.setToolTip(f"{tip}\n\n{hint}" if tip else hint)
+    def _metric_description(self, key: str) -> str | None:
+        """Docstring-based description of a metric (header tooltips)."""
+        return self._column_tooltip(key, self._metric_docs())
 
-        from spectHR.analysis.exporter import ERROR_CELL_TEXT
-        from spectHR.analysis.respiration_metrics import BOOLEAN_METRIC_COLUMNS
-        has_err = error_mask is not None and error_mask.size
-        for r, label in enumerate(labels):
-            name_item = QTableWidgetItem(str(label))
-            self.table.setItem(r, 0, name_item)
-            for c, col in enumerate(columns):
-                # A cell whose metric raised shows ERROR_CELL_TEXT, so a real
-                # failure is not mistaken for a blank "not enough data" NaN.
-                if has_err and error_mask[r, c]:
-                    text = ERROR_CELL_TEXT
-                else:
-                    val = values[r, c] if values.size else np.nan
-                    if col in BOOLEAN_METRIC_COLUMNS:
-                        text = "" if (val is None or np.isnan(val)) else ("True" if val else "False")
-                    else:
-                        text = "" if (val is None or np.isnan(val)) else f"{val:.4g}"
-                item = QTableWidgetItem(text)
-                item.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
-                self.table.setItem(r, c + 1, item)
+    def _power_unit(self) -> str:
+        """Band-power unit from the PSD unit setting, without the ``/Hz``."""
+        method = getattr(self._config, "psd_method", None)
+        unit = str(getattr(method, "plot_units", "mMI²/Hz") or "mMI²/Hz")
+        return unit.replace("/Hz", "").strip() or "mMI²"
 
+    def _after_reset(self) -> None:
+        """Span the family section rows and size the columns to their content."""
+        self.table.clearSpans()
+        columns = self.model.columnCount()
+        for row in self.model.section_rows():
+            if columns > 1:
+                self.table.setSpan(row, 0, 1, columns)
         self.table.resizeColumnsToContents()
+        header = self.table.horizontalHeader()
+        for i in range(columns):     # a floor, so short values still read as a grid
+            header.resizeSection(i, max(header.sectionSize(i), 72))
+
+    def copy_selection(self) -> None:
+        """Copy the selected cells, with their headings, as tab-separated text."""
+        indexes = self.table.selectionModel().selectedIndexes()
+        if not indexes:
+            return
+        rows = sorted({i.row() for i in indexes})
+        cols = sorted({i.column() for i in indexes})
+        chosen = {(i.row(), i.column()) for i in indexes}
+        model = self.model
+
+        def heading(section, orientation) -> str:
+            text = model.headerData(section, orientation, Qt.DisplayRole) or ""
+            return str(text).replace("\n", " ")
+
+        lines = ["\t".join([""] + [heading(c, Qt.Horizontal) for c in cols])]
+        for r in rows:
+            cells = [str(model.index(r, c).data(Qt.DisplayRole) or "")
+                     if (r, c) in chosen else "" for c in cols]
+            lines.append("\t".join([heading(r, Qt.Vertical)] + cells))
+        QGuiApplication.clipboard().setText("\n".join(lines))

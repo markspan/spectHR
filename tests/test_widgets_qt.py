@@ -172,24 +172,60 @@ assert [n for n, _ in ed2._ordered_epochs()] == ["early", "late"]   # order unch
 sess2.epochs["mid"] = Epoch("mid", 3.0, 8.0, True)          # a new epoch...
 assert [n for n, _ in ed2._ordered_epochs()][-1] == "mid"   # ...appends at the bottom
 
-# --- Results table: rows = epochs, columns include time-domain metrics -----
+# --- Results table: metrics as rows (grouped), or epochs as rows -----------
+from PySide6.QtCore import Qt as _Qt
+from PySide6.QtGui import QGuiApplication
+from spectUI.widgets.results_model import Layout
 res = ResultsTableWidget()
 res.show()
 res.set_session(session, None)
-assert pump(lambda: res.table.rowCount() == 1)          # async: one active epoch
-assert res.table.columnCount() > 1                      # epoch + metrics
+model = res.model
+assert pump(lambda: model.columnCount() == 1)           # async: one active epoch (column)
 assert res._export_btn is not None                      # CSV/H5 export button
 assert hasattr(res, "plotsExportRequested")             # → host plot-export dialog
-headers = [res.table.horizontalHeaderItem(c).text()
-           for c in range(res.table.columnCount())]
-assert headers[0] == "epoch"
-# Metric column headers show their calculation's docstring on hover (tooltip).
-tips = {res.table.horizontalHeaderItem(c).text():
-        res.table.horizontalHeaderItem(c).toolTip()
-        for c in range(1, res.table.columnCount())}
-assert "rmssd" in tips and (
-    "Root mean square of successive differences" in tips["rmssd"]
-), "header hover must show the metric docstring, not just the hint"
+
+# Default layout: one row per metric under family sections; epochs across.
+assert model.layout_mode() is Layout.METRICS_AS_ROWS
+assert model.headerData(0, _Qt.Horizontal) == "whole"
+row_heads = [model.headerData(r, _Qt.Vertical) for r in range(model.rowCount())]
+assert "RMSSD (ms)" in row_heads and "Mean heart rate (bpm)" in row_heads
+sections = model.section_rows()
+assert sections and sections[0] == 0                    # starts with a family heading
+assert model.index(0, 0).data() == "Heart rate and intervals"
+rmssd_row = row_heads.index("RMSSD (ms)")
+assert model.metric_at(_Qt.Vertical, rmssd_row) == "rmssd"
+assert model.metric_at(_Qt.Horizontal, 0) is None       # epochs axis: no metric
+# Headings explain themselves: label + unit, raw key and the metric's docstring.
+tip = model.headerData(rmssd_row, _Qt.Vertical, _Qt.ToolTipRole)
+assert "rmssd" in tip and "Root mean square of successive differences" in tip
+# Values use the metric's precision; uncomputable cells show an en dash.
+txt = model.index(rmssd_row, 0).data()
+assert txt.replace(",", "").replace(".", "").isdigit() and txt.count(".") == 1
+
+# The other layout: epochs as rows, metrics across (the CSV's shape).
+res._layout_box.setCurrentIndex(1)
+assert model.layout_mode() is Layout.EPOCHS_AS_ROWS
+assert model.rowCount() == 1 and model.headerData(0, _Qt.Vertical) == "whole"
+col_heads = [model.headerData(c, _Qt.Horizontal) for c in range(model.columnCount())]
+assert "RMSSD\n(ms)" in col_heads and not model.section_rows()
+res._layout_box.setCurrentIndex(0)
+
+# Filter narrows the metrics; clearing it restores them.
+n_all = model.rowCount()
+res._filter.setText("poincar")
+assert 0 < model.rowCount() < n_all
+assert all(model.headerData(r, _Qt.Vertical) in ("", None) or r not in model.section_rows()
+           for r in range(model.rowCount()))
+res._filter.setText("")
+assert model.rowCount() == n_all
+
+# Ctrl+C copies the selection with its headings, tab-separated.
+res.table.selectionModel().select(model.index(rmssd_row, 0),
+                                  res.table.selectionModel().SelectionFlag.Select)
+res.copy_selection()
+copied = QGuiApplication.clipboard().text().splitlines()
+assert copied[0] == "\twhole" and copied[1].startswith("RMSSD (ms)\t")
+
 # Data-driven group columns get a tooltip too: band columns from their group's
 # docstring, transfer columns from the per-suffix help.
 _docs = res._metric_docs()
