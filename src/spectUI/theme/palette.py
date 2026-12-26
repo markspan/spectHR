@@ -61,6 +61,7 @@ class Palette:
     alt_row: str = "#f0f4fa"         #: alternate rows in tables
     tile_title: str = "#d9d9ed"      #: title strip above a grid tile
     selection: str = "#99bfff"       #: selected tile / pressed control
+    checked: str = "#dbe6f5"         #: a toggled-on ribbon button (open dock)
 
     # -- Lines and borders -------------------------------------------------
     border: str = "#cccccc"          #: group frames, separators

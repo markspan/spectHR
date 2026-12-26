@@ -7,14 +7,16 @@ A thin orchestrator that wires the collaborators together; the bulky pieces
 live in sibling modules:
 
 * :mod:`spectUI.docks` - dock layout constants, specs and the placeholder.
-* :mod:`spectUI.menu_bar` - menu bar + toolbar construction.
+* :mod:`spectUI.actions` - every command, declared once (text, icon, shortcut).
+* :mod:`spectUI.commands` - where commands appear: the menu bar and the ribbon.
 * :mod:`spectUI.session_loader` - background file loading (worker + thread).
 * :mod:`spectUI.session_cache` - the edited-session pickle cache.
 * :mod:`spectUI.plot_export` - export the open dock figures.
 * :mod:`spectUI.coordinator` - dependency-aware dock refresh + window sync.
 
-Dock layout
------------
+Window layout
+-------------
+Top:    menu bar, then the Alakazam-style ribbon (:mod:`spectUI.ribbon`).
 Left:   workspace file browser (QTreeWidget).
 Centre: tabified plot docks (some still placeholders).
 Bottom: log output (hidden by default).
@@ -27,7 +29,8 @@ import time
 from pathlib import Path
 
 from platformdirs import user_config_dir
-from PySide6.QtCore import QCoreApplication, QEventLoop, Qt, QTimer
+from PySide6.QtCore import QCoreApplication, QEventLoop, Qt, QTimer, QUrl
+from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QApplication,
     QFileDialog,
@@ -48,20 +51,23 @@ from spectHR.dataset.preprocessing import (
 )
 from spectHR.logger import logger
 from spectHR.session import Session
-from spectUI import menu_bar, plot_export, session_cache
+from spectUI import commands, plot_export, session_cache
 from spectUI.coordinator import DataChange, DataCoordinator
 from spectUI.dock_protocol import EmitsAnnotation, EmitsEpochsChanged, EmitsPlotsExport
 from spectUI.docks import (
     CENTRE_DOCKS,
     DOCK_EPOCHS,
+    DOCK_ICONS,
     DOCK_LOG,
     DOCK_PREPROCESSING,
     DOCK_REQUIRES,
+    DOCK_RESULTS,
     DOCK_WORKSPACE,
     VIEW_LABELS,
     Placeholder,
     build_data_specs,
 )
+from spectUI.icons import Icon, load_icon
 from spectUI.parameters import Parameters, populate_tree
 from spectUI.perspectives import (
     BUILTIN_COMPARE,
@@ -76,6 +82,10 @@ from spectUI.theme.qt_style import style_dock_manager
 from spectUI.widgets.log_widget import LogWidget
 from spectUI.widgets.timeline.base import TimelineView
 from spectUI.widgets.workspace_editor import DirectorySelectorDialog, ParametersEditorDialog
+
+#: Project home page (documentation) and the sister project the look follows.
+PROJECT_URL = "https://github.com/markspan/spectHR"
+ALAKAZAM_URL = "https://github.com/markspan/alakazam"
 
 
 # ---------------------------------------------------------------------------
@@ -127,7 +137,7 @@ class MainWindow(QMainWindow):
         self._cache_timer.timeout.connect(self._save_cache)
 
         self._build_docks()
-        menu_bar.build_menu_and_toolbar(self)
+        commands.build_commands(self)
         self._capture_builtin_perspectives()
         self._restore()
 
@@ -190,6 +200,9 @@ class MainWindow(QMainWindow):
         dock = CDockWidget(self._dock_manager, title)
         dock.setObjectName(obj_name)
         dock.setWidget(widget)
+        icon = DOCK_ICONS.get(obj_name)
+        if icon is not None:
+            dock.setIcon(load_icon(icon))   # shown on the dock's tab
         self._docks[obj_name] = dock
         if area is not None:
             self._dock_manager.addDockWidget(area, dock)
@@ -400,21 +413,58 @@ class MainWindow(QMainWindow):
         if not data or data.get("type") != "dataset":
             return
 
+        # "Reload raw" acts on the clicked file (which may not be the loaded
+        # one); the R-top commands act on the loaded recording, so they are the
+        # very actions the ribbon and Data menu use (same icon, same enabling).
         menu = QMenu(self)
-        act_reload = menu.addAction("Reload raw")        # discard cache, re-parse
-        act_invert = menu.addAction("Invert ECG polarity")
-        act_retrig       = menu.addAction("Retrigger R-tops")              # whole recording
-        act_retrig_epoch = menu.addAction("Retrigger R-tops (per epoch)")  # active epochs only
-        chosen = menu.exec(self._tree.viewport().mapToGlobal(position))
-
-        if chosen is act_reload:
+        act_reload = menu.addAction(load_icon(Icon.RELOAD), "Reload raw")
+        menu.addSeparator()
+        for key in ("invert_ecg", "retrigger", "retrigger_epoch"):
+            menu.addAction(self._actions[key])
+        if menu.exec(self._tree.viewport().mapToGlobal(position)) is act_reload:
             self._load_file(Path(data["filename"]), ignore_cache=True)
-        elif chosen is act_invert:
-            self._reprocess(invert_ecg)
-        elif chosen is act_retrig:
-            self._reprocess(retrigger_beats)
-        elif chosen is act_retrig_epoch:
-            self._reprocess(retrigger_beats_per_epoch)
+
+    # ------------------------------------------------------------------
+    # Recording commands (ribbon / Data menu)
+    # ------------------------------------------------------------------
+
+    def reload_raw(self) -> None:
+        """Discard the cached edits and re-read the loaded raw recording."""
+        if self._loaded_raw_path is not None:
+            self._load_file(self._loaded_raw_path, ignore_cache=True)
+
+    def invert_ecg_polarity(self) -> None:
+        """Flip the ECG and re-detect the R-tops."""
+        self._reprocess(invert_ecg)
+
+    def retrigger(self) -> None:
+        """Re-detect the R-tops over the whole recording."""
+        self._reprocess(retrigger_beats)
+
+    def retrigger_per_epoch(self) -> None:
+        """Re-detect the R-tops within the active epochs only."""
+        self._reprocess(retrigger_beats_per_epoch)
+
+    def export_results(self) -> None:
+        """Export the metrics table and per-epoch data (Results dock's export).
+
+        The Results dock may never have been opened, so bring it up to date
+        with the loaded session first.
+        """
+        results = self._data_docks.get(DOCK_RESULTS)
+        if results is None or self._session is None:
+            return
+        self._coordinator.ensure_ready([results])
+        results.export()
+
+    def export_plots(self) -> None:
+        """Ask for a folder, then export the open dock plots into it."""
+        if self._session is None:
+            return
+        directory = QFileDialog.getExistingDirectory(
+            self, "Export plots to…", str(self._parameters.output_dir))
+        if directory:
+            self._export_plots(directory)
 
     def _reprocess(self, transform) -> None:
         """Apply a headless ``Session → Session`` *transform* to the loaded data.
@@ -482,6 +532,8 @@ class MainWindow(QMainWindow):
         # first opened (see DataCoordinator.set_session / widget_shown).
         self._coordinator.set_session(session, self._parameters)
         self._apply_dock_availability(session)
+        for act in self._session_actions:
+            act.setEnabled(True)
 
     def _apply_dock_availability(self, session: Session) -> None:
         """Hide + grey docks whose source channel is absent for *session*.
@@ -562,10 +614,26 @@ class MainWindow(QMainWindow):
     # Misc
     # ------------------------------------------------------------------
 
-    def _open_docs(self) -> None:
-        from PySide6.QtCore import QUrl
-        from PySide6.QtGui import QDesktopServices
-        QDesktopServices.openUrl(QUrl("https://github.com/markspan/spectHR"))
+    def open_docs(self) -> None:
+        """Open the project documentation in the browser."""
+        QDesktopServices.openUrl(QUrl(PROJECT_URL))
+
+    def open_releases(self) -> None:
+        """Open the releases page (downloads and changelog) in the browser."""
+        QDesktopServices.openUrl(QUrl(f"{PROJECT_URL}/releases"))
+
+    def show_about(self) -> None:
+        """Version, licence and credits."""
+        QMessageBox.about(
+            self, "About spectHR",
+            f"<h3>spectHR {__version__}</h3>"
+            "<p>Heart-rate variability analysis: a Python reimplementation of "
+            "CARSPAN (Mulder, Hofstetter &amp; van Roon).</p>"
+            "<p>Licensed under the GNU General Public License v3.</p>"
+            "<p>Icons and colours follow the sister project "
+            f"<a href='{ALAKAZAM_URL}'>Alakazam</a>.</p>"
+            f"<p><a href='{PROJECT_URL}'>{PROJECT_URL}</a></p>",
+        )
 
     # ------------------------------------------------------------------
     # Persistence

@@ -129,10 +129,10 @@ QLabel#{PANEL_HEADER} {{
 def dock_stylesheet() -> str:
     """Colour overrides appended to Qt Advanced Docking's default stylesheet.
 
-    Every dock tab sits on the header grey; the current tab of an area turns
-    white with Alakazam's blue underline, and the tab of the dock that holds
-    keyboard focus turns brand blue with white text (QtAds' focus highlighting,
-    enabled in :func:`style_dock_manager`).
+    Every dock tab sits on the header grey.  The current tab of each area
+    turns white with a grey underline; the tab of the dock holding keyboard
+    focus (QtAds' focus highlighting) gets Alakazam's blue underline and blue
+    text.  Both stay white so the blue tab icons remain visible.
     """
     p = PALETTE
     return f"""
@@ -148,14 +148,14 @@ ads--CDockWidgetTab {{
 }}
 ads--CDockWidgetTab:hover {{ background: {p.hover}; }}
 ads--CDockWidgetTab[activeTab="true"] {{
-    background: {p.surface}; border-bottom-color: {p.focus};
+    background: {p.surface}; border-bottom-color: {p.border_strong};
 }}
 ads--CDockWidgetTab QLabel {{ color: {p.text}; }}
 ads--CDockWidgetTab[activeTab="true"] QLabel {{ color: {p.text}; font-weight: bold; }}
 ads--CDockWidgetTab[focused="true"] {{
-    background: {p.primary}; border-bottom-color: {p.primary_dark};
+    background: {p.surface}; border-bottom-color: {p.focus};
 }}
-ads--CDockWidgetTab[focused="true"] QLabel {{ color: {p.text_on_primary}; }}
+ads--CDockWidgetTab[focused="true"] QLabel {{ color: {p.primary_dark}; }}
 ads--CDockWidget {{ background: {p.surface}; border-color: {p.border}; }}
 ads--CFloatingWidgetTitleBar {{ background: {p.header}; }}
 """

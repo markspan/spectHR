@@ -56,7 +56,7 @@ class ResultsTableWidget(QWidget):
 
         self._export_btn = QPushButton("Export…")
         self._export_btn.setToolTip("Write the table (CSV) and all per-epoch data (HDF5)")
-        self._export_btn.clicked.connect(self._export)
+        self._export_btn.clicked.connect(self.export)
         bar = QHBoxLayout()
         bar.setContentsMargins(6, 4, 6, 0)
         bar.addStretch()
@@ -128,7 +128,7 @@ class ResultsTableWidget(QWidget):
             return cfg.to_dict()
         return cfg if isinstance(cfg, dict) else None
 
-    def _export(self) -> None:
+    def export(self) -> None:
         """Write the table as CSV and all per-epoch data as HDF5, then offer plots."""
         if self._session is None:
             return

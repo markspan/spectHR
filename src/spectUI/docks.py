@@ -9,6 +9,7 @@ class is left with wiring, not layout tables:
 * the ``DOCK_*`` object-name constants,
 * :data:`CENTRE_DOCKS` (order + title of the tabified centre docks),
 * :data:`VIEW_LABELS` (View-menu labels),
+* :data:`DOCK_ICONS` / :data:`DOCK_SHORT_LABELS` (tab icon, ribbon label),
 * :data:`DOCK_REQUIRES` (per-dock "needs this channel to be meaningful"),
 * :func:`build_data_specs` (which docks are live and what each derives from),
 * the :class:`Placeholder` widget for docks without a real widget yet.
@@ -22,6 +23,7 @@ from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
 
 from spectHR.session import Session
 from spectUI.coordinator import DataChange
+from spectUI.icons import Icon
 from spectUI.theme import PALETTE
 
 # ---------------------------------------------------------------------------
@@ -77,6 +79,37 @@ VIEW_LABELS: dict[str, str] = {
     DOCK_PROFILES:        "Profiles",
     DOCK_RESULTS:         "Results",
     DOCK_LOG:             "Log",
+}
+
+
+#: Icon of every dock (its tab, its View-menu entry and its ribbon button).
+DOCK_ICONS: dict[str, Icon] = {
+    DOCK_WORKSPACE:       Icon.WORKSPACE,
+    DOCK_PREPROCESSING:   Icon.ECG,
+    DOCK_HR:              Icon.HEART_RATE,
+    DOCK_BP:              Icon.BLOOD_PRESSURE,
+    DOCK_POINCARE:        Icon.POINCARE,
+    DOCK_EPOCHS:          Icon.EPOCHS,
+    DOCK_PSD:             Icon.PSD,
+    DOCK_SPECTROGRAM:     Icon.SPECTROGRAM,
+    DOCK_SPECTROGRAM3D:   Icon.SPECTROGRAM_3D,
+    DOCK_TRANSFER:        Icon.TRANSFER,
+    DOCK_TRANSFERPROFILE: Icon.TRANSFER_PROFILE,
+    DOCK_PROFILES:        Icon.PROFILES,
+    DOCK_RESULTS:         Icon.RESULTS,
+    DOCK_LOG:             Icon.LOG,
+}
+
+
+#: Ribbon labels for docks whose View label is too wide for a ribbon button
+#: (``\n`` splits it over two lines).  Docks not listed use their View label.
+DOCK_SHORT_LABELS: dict[str, str] = {
+    DOCK_PREPROCESSING:   "Pre-\nprocessing",
+    DOCK_HR:              "HR\nseries",
+    DOCK_BP:              "Blood\npressure",
+    DOCK_SPECTROGRAM:     "Spectro-\ngram",
+    DOCK_SPECTROGRAM3D:   "Spectro-\ngram 3D",
+    DOCK_TRANSFERPROFILE: "Transfer\nprofile",
 }
 
 
