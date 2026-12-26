@@ -147,6 +147,7 @@ _TRIVIAL_HELPERS = frozenset({
     "nanmean",
     "median_dt",
     "rpeak_sample_indices",
+    "poincare_cloud",       # builds the point cloud; the maths is the next call
 })
 
 # EpochContext cached-properties bridge a metric to the function that fills them.

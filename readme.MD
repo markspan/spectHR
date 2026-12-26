@@ -317,7 +317,18 @@ HRV metrics are always computed within named segments. The **Epochs tab** shows 
 
 ### Step 4: Explore autonomic dynamics (Poincaré tab)
 
-The **Poincaré tab** shows a scatter plot where each point represents one heartbeat: its IBI on the x-axis and the following IBI on the y-axis. A healthy autonomic system produces a characteristic elliptical cloud elongated along the diagonal. The short axis (SD1) reflects rapid, beat-to-beat variability; the long axis (SD2) reflects slower variability. Each active epoch is drawn in a different colour with its own ellipse overlaid.
+The **Poincaré tab** shows a scatter plot where each point represents one heartbeat: its IBI on the x-axis and the following IBI on the y-axis. A healthy autonomic system produces a characteristic elliptical cloud elongated along the diagonal. The short axis (SD1) reflects rapid, beat-to-beat variability; the long axis (SD2) reflects slower variability ([Brennan et al., 2001](#ref-brennan2001)). Each active epoch is drawn in a different colour with its SD1/SD2 ellipse, both axes and its centroid.
+
+The panel on the right holds the display options and an **Epochs** table:
+
+- **Lag** *m* plots IBIₙ against IBIₙ₊ₘ (1 is the classic plot). Higher lags show how the beat-to-beat correlation fades over longer horizons ([Thakre & Smith, 2006](#ref-thakre2006)).
+- **Ring non-normal beats** circles every point involving a beat the classifier did not call normal. Ectopic and missed beats form recognisable patterns off the main cloud, so this is a quick quality check.
+- **Density contours** draw the regions holding the densest 50 % and 90 % of the points, which reads better than the raw scatter on long recordings.
+- **Asymmetry half-planes** shade the decelerations (above the identity line: the next interval is longer) against the accelerations (below it); see [heart-rate asymmetry](#heart-rate-asymmetry).
+- **Zoom to central 99 %** stops a few artefacts from squeezing the cloud into a corner; the number of points left outside is stated above the plot.
+- The **Epochs** table lists, per epoch, the number of points, SD1, SD2, SD1/SD2, Guzik's index and C1d. Tick or untick a row to include or exclude the epoch everywhere. At lag 1 these are exactly the numbers in the Results table.
+
+Points are drawn smaller and fainter the more beats there are, so a two-hour recording still shows its structure. Click a point to annotate it (epoch, IBI pair, time; drag the label, right-click to remove it), and double-click a point to jump to that beat in the Preprocessing tab.
 
 ![Poincare Plot](images/PoincareWindow.png)
 
@@ -428,7 +439,7 @@ All plots, including the Transfer and Transfer-profile tiles, are exported from 
 The **Results tab** shows a table with one row per epoch:
 
 - **Time-domain:** count, mean, median, min, max, RMSSD, SDNN, SDSD, plus `nn50` / `pnn50` and `nn20` / `pnn20` (successive differences over 50 / 20 ms), mean and SD of heart rate (`mean_hr`, `sd_hr`, bpm), the coefficients of variation `cvnn` / `cvsd`, and the geometric `hrv_ti` (triangular index) and `tinn` (triangular interpolation, ms).
-- **Poincaré:** SD1, SD2, SD2/SD1, ellipse area, and the Toichi cardiac sympathetic / vagal indices `csi`, `cvi`, `modified_csi`.
+- **Poincaré:** SD1, SD2, SD2/SD1, ellipse area, the Toichi cardiac sympathetic / vagal indices `csi`, `cvi`, `modified_csi` ([Toichi et al., 1997](#ref-toichi1997)), and the heart-rate-asymmetry indices `hra_gi`, `hra_pi`, `hra_c1d`, `hra_c2d`, see [Heart-rate asymmetry](#heart-rate-asymmetry).
 - **Non-linear / stationarity:** DFA short-term and long-term scaling exponents (`dfa_a1`, `dfa_a2`) and the reverse-arrangements stationarity z-score (`stationarity_z`), see [Non-linear and stationarity metrics](#non-linear-and-stationarity-metrics) below.
 - **PRSA:** Deceleration Capacity (`dc`, ms) and Acceleration Capacity (`ac`, ms) from Phase-Rectified Signal Averaging, see [PRSA metrics](#prsa-metrics) below.
 - **Frequency-domain:** One `{band}_power` column per configured frequency band (mMI² by default), with `{band}_pct` (% of total) and `{band}_peak_hz` (peak frequency) per band, plus `total_power`, normalised units `lf_nu` / `hf_nu`, `ln_hf`, and `lf_hf_ratio`. Band columns are data-driven: renaming or adding a band in **PSD Settings** changes the column names automatically. *The LF/HF ratio is reported because the literature expects it, but it should be read descriptively: it is **not** a clean index of sympatho-vagal balance ([Billman, 2013](#ref-billman2013)).*
@@ -477,7 +488,7 @@ R and Python users who want the full spectral arrays load the HDF5 file. The two
 | --- | --- |
 | **Identity** | `Subject`, `epoch` |
 | **Time-domain HRV** | `count`, `mean`, `median`, `min`, `max`, `rmssd`, `sdnn`, `sdsd`, `stationarity`, … |
-| **Poincaré** | `sd1`, `sd2`, `sd_ratio`, `ellipse_area` |
+| **Poincaré** | `sd1`, `sd2`, `sd_ratio`, `ellipse_area`, `csi`, `cvi`, `modified_csi`, `hra_gi`, `hra_pi`, `hra_c1d`, `hra_c2d` |
 | **Non-linear / stationarity** | `dfa_a1`, `stationarity_z` |
 | **PRSA** | `dc` (Deceleration Capacity, ms), `ac` (Acceleration Capacity, ms) |
 | **Band powers (PSD)** | `{band}_power` per configured band (mMI² by default), `lf_hf_ratio` |
@@ -498,7 +509,7 @@ The HDF5 file uses one top-level group per epoch. Inside each epoch group, **eve
          rmssd, sdnn, sdsd, mean, median, count, min, max,   ← time-domain
          stationarity, stationarity_z, dfa_a1,                ← stationarity / non-linear
          dc, ac,                                               ← PRSA
-         sd1, sd2, sd_ratio, ellipse_area,                    ← Poincaré
+         sd1, sd2, sd_ratio, ellipse_area, hra_*,             ← Poincaré
          {band}_power, lf_hf_ratio,                           ← band powers
          bp_sbp/bp_dbp/bp_pp/bp_map, resp_mvo/resp_svo,        ← BP / respiration
          resp_freq, hf_resp_in_band,                           ← respiration-context HF
@@ -1009,6 +1020,23 @@ $$\text{SD2} = \sqrt{2 \cdot \mathrm{Var}(\text{IBI}_i) - \tfrac{1}{2} \mathrm{V
 **Ellipse area** $= \pi \cdot \text{SD1} \cdot \text{SD2}$, total HRV.
 
 See the note in Step 4 above: SD1 and SD2 add no statistical information beyond RMSSD and SDNN ([van Roon et al., 2025](#ref-vanroon2025)).
+
+**Lagged plots.** For lag *m* > 1 the Poincaré tab shows the dispersions of the lagged cloud itself, $\text{SD1}_m = \sqrt{\tfrac{1}{2}\mathrm{Var}(\text{IBI}_{i+m} - \text{IBI}_i)}$ and $\text{SD2}_m = \sqrt{\tfrac{1}{2}\mathrm{Var}(\text{IBI}_{i+m} + \text{IBI}_i)}$. Pairs never bridge an excluded beat: both intervals, and every interval between them, must be valid.
+
+### Heart-rate asymmetry
+
+A healthy heart slows down in many small steps and speeds up in fewer, larger ones ([Guzik et al., 2006](#ref-guzik2006); [Piskorski & Guzik, 2007](#ref-piskorski2007)). On the Poincaré plot, decelerations (the next interval is longer) lie above the identity line and accelerations below it. With $d_i = (\text{IBI}_{i+1} - \text{IBI}_i)/\sqrt{2}$ the signed distance of point *i* to the identity line:
+
+| Column | Definition | Usual healthy value |
+| --- | --- | --- |
+| `hra_gi` | **Guzik's index**, decelerations' share of the total distance to the line, $100 \cdot \sum_{d_i>0} \lvert d_i\rvert \,/ \sum_{d_i \neq 0} \lvert d_i\rvert$ (%) | above 50 % |
+| `hra_pi` | **Porta's index**, accelerations' share of the points off the line ([Porta et al., 2008](#ref-porta2008)) (%) | below 50 % |
+| `hra_c1d` | Decelerations' share of $\text{SD1}^2$, $\sum_{d_i>0} d_i^2 \,/ \sum d_i^2$ (0 to 1; `C1a` = 1 − C1d) | above 0.5 |
+| `hra_c2d` | Decelerations' share of $\text{SD2}^2$ ([Piskorski & Guzik, 2011](#ref-piskorski2011)): the same split of the spread *along* the line, points on the line counted half to each side (0 to 1) | |
+
+Two intervals within 1 ns of each other count as equal (on the line). This matters for recordings sampled at 100 Hz, where intervals are quantised to 10 ms and consecutive intervals are often identical.
+
+*Reading GI:* at lag 1 the signed distances telescope, so the deceleration and acceleration sums differ only by the net change in IBI across each unbroken run of beats. GI therefore stays close to 50 % on a stationary epoch. C1d, the variance-based form, weights large steps more and is the more sensitive index of short-term asymmetry.
 
 ---
 
@@ -1767,6 +1795,9 @@ Berntson, G.G., Norman, G.J., Hawkley, L.C., & Cacioppo, J.T. (2004). Cardiac au
 <a id="ref-billman2013"></a>
 Billman, G.E. (2013). The LF/HF ratio does not accurately measure cardiac sympatho-vagal balance. *Frontiers in Physiology*, 4, 26. https://doi.org/10.3389/fphys.2013.00026
 
+<a id="ref-brennan2001"></a>
+Brennan, M., Palaniswami, M., & Kamen, P. (2001). Do existing measures of Poincaré plot geometry reflect nonlinear features of heart rate variability? *IEEE Transactions on Biomedical Engineering*, 48(11), 1342–1347. https://doi.org/10.1109/10.959330
+
 <a id="ref-buron2026"></a>
 Buron, J., & Menuet, C. (2026). Respiratory heart rate variability: Insights into mechanisms, measurements and interpretations. *Biological Psychology*, 208, 109299. https://doi.org/10.1016/j.biopsycho.2026.109299
 
@@ -1778,6 +1809,9 @@ Grossman, P., van Beek, J., & Wientjes, C. (1990). A comparison of three quantif
 
 <a id="ref-grossman2007"></a>
 Grossman, P., & Taylor, E.W. (2007). Toward understanding respiratory sinus arrhythmia: Relations to cardiac vagal tone, evolution and biobehavioral functions. *Biological Psychology*, 74(2), 263–285. https://doi.org/10.1016/j.biopsycho.2005.11.014
+
+<a id="ref-guzik2006"></a>
+Guzik, P., Piskorski, J., Krauze, T., Wykretowicz, A., & Wysocki, H. (2006). Heart rate asymmetry by Poincaré plots of RR intervals. *Biomedizinische Technik / Biomedical Engineering*, 51(4), 272–275. https://doi.org/10.1515/BMT.2006.054
 
 <a id="ref-lozano2007"></a>
 Lozano, D.L., Norman, G., Knox, D., Wood, B.L., Miller, B.D., Emery, C.F., & Berntson, G.G. (2007). Where to B in dZ/dt. *Psychophysiology*, 44(1), 113–119. https://doi.org/10.1111/j.1469-8986.2006.00468.x
@@ -1805,6 +1839,15 @@ Peabody, J.E., Ryznar, R., Ziesmann, M.T., & Gillman, L. (2023). A systematic re
 
 <a id="ref-peng1995"></a>
 Peng, C.-K., Havlin, S., Stanley, H.E., & Goldberger, A.L. (1995). Quantification of scaling exponents and crossover phenomena in nonstationary heartbeat time series. *Chaos*, 5(1), 82–87. https://doi.org/10.1063/1.166141
+
+<a id="ref-piskorski2007"></a>
+Piskorski, J., & Guzik, P. (2007). Geometry of the Poincaré plot of RR intervals and its asymmetry in healthy adults. *Physiological Measurement*, 28(3), 287–300. https://doi.org/10.1088/0967-3334/28/3/005
+
+<a id="ref-piskorski2011"></a>
+Piskorski, J., & Guzik, P. (2011). Asymmetric properties of long-term and total heart rate variability. *Medical & Biological Engineering & Computing*, 49(11), 1289–1297. https://doi.org/10.1007/s11517-011-0834-z
+
+<a id="ref-porta2008"></a>
+Porta, A., Casali, K.R., Casali, A.G., Gnecchi-Ruscone, T., Tobaldini, E., Montano, N., Lange, S., Geue, D., Cysarz, D., & Van Leeuwen, P. (2008). Temporal asymmetries of short-term heart period variability are linked to autonomic regulation. *American Journal of Physiology: Regulatory, Integrative and Comparative Physiology*, 295(2), R550–R557. https://doi.org/10.1152/ajpregu.00129.2008
 
 <a id="ref-derivecourt2008"></a>
 De Rivecourt, M., Kuperus, M.N., Post, W.J., & Mulder, L.J.M. (2008). Cardiovascular and eye activity measures as indices for momentary changes in mental effort during simulated flight. *Ergonomics*, 51, 1295–1319. https://doi.org/10.1080/00140130802120267
@@ -1835,6 +1878,12 @@ Task Force of the European Society of Cardiology and the North American Society 
 
 <a id="ref-tegegne2019"></a>
 Tegegne, B., Man, T., van Roon, A., Riese, H., & Snieder, H. (2019). To the Editor: 10-second ECG-based RMSSD as valid measure of HRV. *Heart Rhythm*, 16(3), e35. https://doi.org/10.1016/j.hrthm.2018.10.038
+
+<a id="ref-thakre2006"></a>
+Thakre, T.P., & Smith, M.L. (2006). Loss of lag-response curvilinearity of indices of heart rate variability in congestive heart failure. *BMC Cardiovascular Disorders*, 6, 27. https://doi.org/10.1186/1471-2261-6-27
+
+<a id="ref-toichi1997"></a>
+Toichi, M., Sugiura, T., Murai, T., & Sengoku, A. (1997). A new method of assessing cardiac autonomic function and its comparison with spectral analysis and coefficient of variation of R–R interval. *Journal of the Autonomic Nervous System*, 62(1–2), 79–84. https://doi.org/10.1016/S0165-1838(96)00112-9
 
 <a id="ref-dewaard1996"></a>
 de Waard, D. (1996). *The measurement of drivers' mental workload*. Ph.D. Thesis, University of Groningen. https://www.researchgate.net/publication/237132452_The_Measurement_of_Drivers'_Mental_Workload

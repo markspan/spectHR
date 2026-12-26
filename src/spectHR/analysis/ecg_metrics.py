@@ -26,6 +26,9 @@ Poincaré
     ``sd1`` minor axis · ``sd2`` major axis (Brennan) · ``sd_ratio`` SD1/SD2
     ``ellipse_area`` π·SD1·SD2 (ms²)
     ``csi``/``cvi``/``modified_csi`` cardiac sympathetic / vagal indices (Toichi 1997)
+    ``hra_gi``/``hra_pi`` heart-rate asymmetry, Guzik's / Porta's index (%)
+    ``hra_c1d``/``hra_c2d`` deceleration share of SD1² / SD2² (Piskorski & Guzik)
+    (definitions live in :mod:`spectHR.analysis.poincare`, shared with the plot)
 
 Non-linear
     ``dfa_a1`` short-term · ``dfa_a2`` long-term detrended-fluctuation scaling
@@ -86,6 +89,12 @@ import numpy as np
 
 from spectHR.analysis.epoch_context import EpochContext
 from spectHR.analysis.ibi_helpers import ibi_clean_ms, successive_diffs_ms
+from spectHR.analysis.poincare import (
+    heart_rate_asymmetry,
+    poincare_cloud,
+    sd1_ms,
+    sd2_ms,
+)
 from spectHR.analysis.psd._band_power import band_power_rectangular
 from spectHR.analysis.psd._config import _DEFAULT_PSD_METHOD
 from spectHR.analysis.psd._engine import PSDEngine
@@ -238,20 +247,14 @@ def sdsd(series) -> float:
 @epoch_metric
 def sd1(series) -> float:
     """Poincaré SD1 (minor axis, ms) = std(dIBI) / sqrt(2)."""
-    d = successive_diffs_ms(series)
-    return float(np.std(d) / np.sqrt(2.0)) if d.size else np.nan
+    return sd1_ms(series)
 
 
 @epoch_metric
 def sd2(series) -> float:
     """Poincaré SD2 (major axis, ms) via Brennan's identity:
     ``SD2² = 2·Var(IBI) − 0.5·Var(dIBI)``."""
-    ibi_ms = ibi_clean_ms(series)
-    d = successive_diffs_ms(series)
-    if ibi_ms.size < 2 or not d.size:
-        return np.nan
-    val = 2.0 * float(np.var(ibi_ms)) - 0.5 * float(np.var(d))
-    return float(np.sqrt(val)) if val > 0.0 else np.nan
+    return sd2_ms(series)
 
 
 @epoch_metric
@@ -985,6 +988,52 @@ def modified_csi(series) -> float:
         return np.nan
     t, ell = 4.0 * s1, 4.0 * s2
     return float(ell * ell / t)
+
+
+# ===========================================================================
+# Poincaré: heart-rate asymmetry (lag-1 cloud)
+# ===========================================================================
+
+
+def _asymmetry(series):
+    """Heart-rate asymmetry of the lag-1 Poincaré cloud, or ``None``."""
+    return heart_rate_asymmetry(poincare_cloud(series))
+
+
+@epoch_metric
+def hra_gi(series) -> float:
+    """Guzik's index (%): decelerations' share of the distance to the identity line.
+
+    Above 50 % means decelerations carry more of the short-term variability,
+    the usual healthy pattern (Guzik et al. 2006).
+    """
+    hra = _asymmetry(series)
+    return hra.gi if hra is not None else np.nan
+
+
+@epoch_metric
+def hra_pi(series) -> float:
+    """Porta's index (%): accelerations' share of the points off the identity line.
+
+    Below 50 % means fewer, larger accelerations than decelerations, the usual
+    healthy pattern (Porta et al. 2008).
+    """
+    hra = _asymmetry(series)
+    return hra.pi if hra is not None else np.nan
+
+
+@epoch_metric
+def hra_c1d(series) -> float:
+    """Deceleration share of SD1², 0..1 (Piskorski & Guzik 2007); C1a = 1 − C1d."""
+    hra = _asymmetry(series)
+    return hra.c1d if hra is not None else np.nan
+
+
+@epoch_metric
+def hra_c2d(series) -> float:
+    """Deceleration share of SD2², 0..1 (Piskorski & Guzik 2011); C2a = 1 − C2d."""
+    hra = _asymmetry(series)
+    return hra.c2d if hra is not None else np.nan
 
 
 # ===========================================================================

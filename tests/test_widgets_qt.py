@@ -67,44 +67,45 @@ assert len(bp.ax_main.lines) >= 1
 poin = PoincareWidget()
 poin.show()
 poin.set_session(session, None)
-ax = poin.fig.axes[0]
-n_pts0 = sum(c.get_offsets().shape[0] for c in ax.collections)
+n_pts0 = sum(sc.get_offsets().shape[0] for sc in poin._scatters.values())
 assert n_pts0 > 10                                      # scatter drawn
-# Epoch checkboxes form a vertical, scrollable column (V2 layout).
-from PySide6.QtWidgets import QScrollArea, QVBoxLayout
-assert isinstance(poin._cb_layout, QVBoxLayout)
-assert len(poin.findChildren(QScrollArea)) >= 1
+# Epochs are rows of the statistics table (tick box = active).
+assert poin._table.rowCount() == len(session.epochs)
 
 # Add a beat to hrv, then refresh: the cloud must change.
 from spectUI.widgets.prep.rtop_controller import RTopController
 RTopController(session).add_no_classify(3.33)
 poin.refresh()
-ax2 = poin.fig.axes[0]
-n_pts1 = sum(c.get_offsets().shape[0] for c in ax2.collections)
+n_pts1 = sum(sc.get_offsets().shape[0] for sc in poin._scatters.values())
 assert n_pts1 == n_pts0 + 1                             # one more pair
 
-# Square axis starting at the origin.
-assert ax2.get_xlim()[0] == 0.0 and ax2.get_ylim()[0] == 0.0
+# Square, equal-aspect window fitted around every point (not from the origin).
+ax2 = poin.ax
+lo, hi = ax2.get_xlim()
+assert ax2.get_ylim() == (lo, hi) and lo > 0.0
+cloud = poin._layers["whole"].cloud
+assert lo <= min(cloud.x.min(), cloud.y.min()) and max(cloud.x.max(), cloud.y.max()) <= hi
 assert ax2.get_aspect() in (1.0, "equal")
 
-# Per-epoch checkbox ("epoch scheduling") toggles active + emits epochsChanged.
+# Unticking an epoch's row toggles active + emits epochsChanged.
+from PySide6.QtCore import Qt
 toggled = {"n": 0}
 poin.epochsChanged.connect(lambda: toggled.__setitem__("n", toggled["n"] + 1))
-cb = next(iter(poin._checkboxes.values()))
-cb.setChecked(False)
+row = poin._table.item(0, 0)
+row.setCheckState(Qt.Unchecked)
 assert toggled["n"] >= 1
 assert session.epochs["whole"].active is False
-cb.setChecked(True)  # restore
+poin._table.item(0, 0).setCheckState(Qt.Checked)   # restore
 
 # Double-clicking a point emits annotationActivated with that beat's time.
 jumped = {"t": None}
 poin.annotationActivated.connect(lambda t: jumped.__setitem__("t", t))
-x, y, tt, _c = poin._clouds["whole"]
-px, py = poin.ax.transData.transform((x[3], y[3]))
+cloud = poin._layers["whole"].cloud
+px, py = poin.ax.transData.transform((cloud.x[3], cloud.y[3]))
 from matplotlib.backend_bases import MouseEvent
 poin._on_press(MouseEvent("button_press_event", poin.canvas, px, py,
                           button=1, dblclick=True))
-assert jumped["t"] is not None and abs(jumped["t"] - tt[3]) < 1e-6
+assert jumped["t"] is not None and abs(jumped["t"] - cloud.t[3]) < 1e-6
 
 # Annotations are delegated to mplcursors (draggable + right-click removal):
 # the cursor is wired over the scatter clouds and our add-callback formats the
@@ -112,7 +113,7 @@ assert jumped["t"] is not None and abs(jumped["t"] - tt[3]) < 1e-6
 import mplcursors
 assert isinstance(poin._cursor, mplcursors.Cursor)
 txt = poin._annotation_text("whole", 3)
-assert "whole" in txt and "IBI" in txt and f"{tt[3]:.1f}" in txt
+assert "whole" in txt and "IBI" in txt and f"{cloud.t[3]:.1f}" in txt
 
 # --- Epoch editor: bars render; edge-drag resizes; body-click toggles -------
 from spectUI.widgets import EpochEditorWidget

@@ -112,6 +112,9 @@ class SignalColours:
     annotation_bg: str = "#ffffff"   #: box behind in-plot labels
     edge: str = "#333333"            #: outlines of filled shapes
     unknown_band: str = "#8a8a8a"    #: a band with no configured colour
+    abnormal_beat: str = "#d0454a"   #: ring around a Poincaré point with a non-normal beat
+    deceleration_region: str = "#eaf1fa"  #: Poincaré half-plane above the identity line
+    halo: str = "#ffffff"            #: outline that lifts a line off a dense point cloud
 
     #: R-peak classification colours (labels from the beat classifier).
     #: Normal beats stay quiet grey; abnormal beats escalate in salience.

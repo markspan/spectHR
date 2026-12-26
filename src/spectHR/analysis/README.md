@@ -349,6 +349,38 @@ Call chain: `hf_resp_in_band` -> `_mean_breath_hz` -> `mean_breath_frequency_hz`
 
 Algorithm: [`respiration.py`](../signal/respiration.py) (`mean_breath_frequency_hz`)
 
+### hra_c1d
+
+Deceleration share of SD1², 0..1 (Piskorski & Guzik 2007); C1a = 1 − C1d.
+
+Call chain: `hra_c1d` -> `_asymmetry` -> `heart_rate_asymmetry`
+
+Algorithm: [`poincare.py`](poincare.py) (`heart_rate_asymmetry`)
+
+### hra_c2d
+
+Deceleration share of SD2², 0..1 (Piskorski & Guzik 2011); C2a = 1 − C2d.
+
+Call chain: `hra_c2d` -> `_asymmetry` -> `heart_rate_asymmetry`
+
+Algorithm: [`poincare.py`](poincare.py) (`heart_rate_asymmetry`)
+
+### hra_gi
+
+Guzik's index (%): decelerations' share of the distance to the identity line.
+
+Call chain: `hra_gi` -> `_asymmetry` -> `heart_rate_asymmetry`
+
+Algorithm: [`poincare.py`](poincare.py) (`heart_rate_asymmetry`)
+
+### hra_pi
+
+Porta's index (%): accelerations' share of the points off the identity line.
+
+Call chain: `hra_pi` -> `_asymmetry` -> `heart_rate_asymmetry`
+
+Algorithm: [`poincare.py`](poincare.py) (`heart_rate_asymmetry`)
+
 ### hrv_ti
 
 HRV triangular index: total IBIs / height of the modal histogram bin (1/128 s bins).
@@ -553,13 +585,17 @@ Algorithm: [`bp_metrics.py`](bp_metrics.py) (`bp_beat_parameters`)
 
 Poincaré SD1 (minor axis, ms) = std(dIBI) / sqrt(2).
 
-Source: [`ecg_metrics.py`](ecg_metrics.py) (`sd1`)
+Call chain: `sd1` -> `sd1_ms`
+
+Algorithm: [`poincare.py`](poincare.py) (`sd1_ms`)
 
 ### sd2
 
 Poincaré SD2 (major axis, ms) via Brennan's identity: ``SD2² = 2·Var(IBI) − 0.5·Var(dIBI)``.
 
-Source: [`ecg_metrics.py`](ecg_metrics.py) (`sd2`)
+Call chain: `sd2` -> `sd2_ms`
+
+Algorithm: [`poincare.py`](poincare.py) (`sd2_ms`)
 
 ### sd_hr
 

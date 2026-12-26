@@ -17,7 +17,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from spectHR.analysis.ibi_helpers import ibi_clean_pairs, ibi_ms_full_with_mask
+from spectHR.analysis.ibi_helpers import ibi_clean_pairs
+from spectHR.analysis.poincare import poincare_cloud, poincare_geometry
 
 __all__ = ["heart_rate_series", "poincare_pairs", "poincare_points",
            "PoincareDescriptors", "poincare_descriptors"]
@@ -76,13 +77,8 @@ def poincare_points(events) -> "tuple[np.ndarray, np.ndarray, np.ndarray]":
         The IBI pair and the R-peak time of beat *n* (so a click on a cloud
         point can be traced back to its place in the recording).
     """
-    ibi_ms, valid = ibi_ms_full_with_mask(events)
-    if ibi_ms.size < 2:
-        empty = np.array([], dtype=float)
-        return empty, empty, empty
-    pair_ok = valid[:-1] & valid[1:]
-    times = np.asarray(events.times, dtype=float)
-    return ibi_ms[:-1][pair_ok], ibi_ms[1:][pair_ok], times[:-1][pair_ok]
+    cloud = poincare_cloud(events)
+    return cloud.x, cloud.y, cloud.t
 
 
 @dataclass(frozen=True)
@@ -102,13 +98,13 @@ class PoincareDescriptors:
 def poincare_descriptors(events) -> "PoincareDescriptors | None":
     """Return :class:`PoincareDescriptors` for the Poincaré cloud, or ``None``.
 
-    ``SD1 = sqrt(½·var(xₙ − xₙ₊₁))`` (short-term), ``SD2 = sqrt(½·var(xₙ +
-    xₙ₊₁))`` (long-term), computed from the same artefact-aware consecutive
-    pairs as :func:`poincare_pairs`.  ``None`` when fewer than two pairs exist.
+    SD1/SD2 are the Results-table values (see
+    :func:`spectHR.analysis.poincare.poincare_geometry`, the fuller interface);
+    the centre is the mean of the artefact-aware consecutive pairs.  ``None``
+    when fewer than two pairs exist.
     """
-    x, y = poincare_pairs(events)
-    if x.size < 2:
+    geometry = poincare_geometry(events)
+    if geometry is None:
         return None
-    sd1 = float(np.sqrt(0.5) * np.std(x - y))
-    sd2 = float(np.sqrt(0.5) * np.std(x + y))
-    return PoincareDescriptors(sd1=sd1, sd2=sd2, cx=float(np.mean(x)), cy=float(np.mean(y)))
+    return PoincareDescriptors(sd1=geometry.sd1, sd2=geometry.sd2,
+                               cx=geometry.cx, cy=geometry.cy)

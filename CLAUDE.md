@@ -103,8 +103,12 @@ normalisation, downsampling for rendering) but never signal processing.
     scrollable viewport-aspect layout, the *Equal y-axis* + arrow-zoom
     toolbar, and `MAX_COLUMNS` / `TILE_HEIGHT_FACTOR`. PSD/profile/transfer/
     spectrogram(+3D) subclass it.
-  - **Standalone** (`widgets/poincare.py`, `widgets/epochs.py`,
-    `widgets/results.py`).
+  - **Standalone** (`widgets/poincare/`, `widgets/epochs.py`,
+    `widgets/results.py`). The Poincaré dock is split into `drawing.py`
+    (pure matplotlib renderer) and `widget.py` (Qt shell); every Poincaré
+    number (lagged cloud, SD1/SD2, heart-rate asymmetry, density contours)
+    comes from `spectHR/analysis/poincare.py`, the same functions behind the
+    table's `sd1`/`sd2`/`hra_*` columns.
 
 ### Look and commands: theme, icons, ribbon
 
