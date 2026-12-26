@@ -309,7 +309,7 @@ From the calibrated waveform spectHR derives, per cardiac interval, four beat-by
 
 ### Step 3: Define your analysis segments (Epochs tab)
 
-HRV metrics are always computed within named segments. The **Epochs tab** shows a Gantt-style chart. If your recording contains marker events, epochs are built automatically. **Right-click the chart → Add epoch** to add a full-recording-span segment (you are asked for a name); drag an epoch's edges to trim it, click its body to toggle it active, and click its name to rename or delete it. Rows are sorted by start at load and then kept in place while you edit. Any change here immediately updates the Poincaré plot, the PSD plots, and the metrics table.
+HRV metrics are always computed within named segments. The **Epochs tab** shows a Gantt-style chart, each bar labelled with the epoch's duration and number of beats (check these before trusting spectral values from a short epoch); inactive epochs are hatched and greyed. Each epoch keeps one colour in every tab: its bar here, its cloud in the Poincaré plot and its arrow above the timelines. If your recording contains marker events, epochs are built automatically. **Right-click the chart → Add epoch** to add a full-recording-span segment (you are asked for a name); drag an epoch's edges to trim it, click its body to toggle it active, and click its name to rename or delete it. Rows are sorted by start at load and then kept in place while you edit. Any change here immediately updates the Poincaré plot, the PSD plots, and the metrics table.
 
 ![Epochs](images/EpochsWindow.png)
 
@@ -375,7 +375,7 @@ Each profile dot is plotted at the **centre of the window that produced it**, no
 
 #### Alternative: Spectrogram
 
-An alternative to the profiles plot is the **Spectrogram**, where the x-axis is time in the epoch, the y-axis is frequency, and colour depicts the power at that frequency and time. A **Spectrogram 3D** view shows the same surface in three dimensions (orbit it with the mouse). When a respiration channel is present, the per-window breathing frequency is overlaid on both.
+An alternative to the profiles plot is the **Spectrogram**, where the x-axis is time in the epoch, the y-axis is frequency, and colour depicts the power at that frequency and time. A colour bar gives the power scale, dotted lines mark the frequency-band edges (labelled on the right), and windows without an estimate are shown in grey, so missing data never reads as low power. The default colour map is *viridis*, a perceptually uniform sequential map suited to power; another can be chosen under **Settings → Edit settings → Spectrogram Settings**. A **Spectrogram 3D** view shows the same surface in three dimensions (orbit it with the mouse). When a respiration channel is present, the per-window breathing frequency is overlaid on both.
 
 ![spectHR](images/SpectrogramWindow.png)
 ---
@@ -436,7 +436,11 @@ All plots, including the Transfer and Transfer-profile tiles, are exported from 
 
 ### Step 8: Export your results (Results tab)
 
-The **Results tab** shows a table with one row per epoch:
+The **Results tab** shows every metric for every active epoch. By default the metrics run down the side, grouped by family (heart rate and intervals, time-domain variability, frequency domain, Poincaré, …), with one column per epoch so epochs can be compared at a glance; switch **Layout** to *Epochs as rows* for the shape of the CSV export. Headings carry units, each metric is shown at a fixed precision, and an en dash marks a value that could not be computed for that epoch (a calculation that failed shows in red instead). Type in the filter box to narrow the list (for example "poincar" or "power"), select cells and press **Ctrl+C** to copy them, with their headings, for pasting into a spreadsheet, and right-click a metric heading for its description and source code.
+
+![Results table](images/ResultsTable.png)
+
+The metrics are:
 
 - **Time-domain:** count, mean, median, min, max, RMSSD, SDNN, SDSD, plus `nn50` / `pnn50` and `nn20` / `pnn20` (successive differences over 50 / 20 ms), mean and SD of heart rate (`mean_hr`, `sd_hr`, bpm), the coefficients of variation `cvnn` / `cvsd`, and the geometric `hrv_ti` (triangular index) and `tinn` (triangular interpolation, ms).
 - **Poincaré:** SD1, SD2, SD2/SD1, ellipse area, the Toichi cardiac sympathetic / vagal indices `csi`, `cvi`, `modified_csi` ([Toichi et al., 1997](#ref-toichi1997)), and the heart-rate-asymmetry indices `hra_gi`, `hra_pi`, `hra_c1d`, `hra_c2d`, see [Heart-rate asymmetry](#heart-rate-asymmetry).

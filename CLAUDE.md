@@ -104,7 +104,11 @@ normalisation, downsampling for rendering) but never signal processing.
     toolbar, and `MAX_COLUMNS` / `TILE_HEIGHT_FACTOR`. PSD/profile/transfer/
     spectrogram(+3D) subclass it.
   - **Standalone** (`widgets/poincare/`, `widgets/epochs.py`,
-    `widgets/results.py`). The Poincaré dock is split into `drawing.py`
+    `widgets/results.py` + `widgets/results_model.py`). The Results table is a
+    `QAbstractTableModel` in two layouts (metrics as rows, grouped by family,
+    or epochs as rows); labels, units, families and precision come from
+    `spectHR/analysis/metric_info.py`. A new metric needs an entry there
+    (`tests/test_metric_info.py` enforces it). The Poincaré dock is split into `drawing.py`
     (pure matplotlib renderer) and `widget.py` (Qt shell); every Poincaré
     number (lagged cloud, SD1/SD2, heart-rate asymmetry, density contours)
     comes from `spectHR/analysis/poincare.py`, the same functions behind the
@@ -115,6 +119,13 @@ normalisation, downsampling for rendering) but never signal processing.
 The look follows the sister project [Alakazam](https://github.com/markspan/alakazam)
 (`git clone` it read-only for reference: `src/Icons/`, `src/AlakazamRibbon.html`).
 
+- **Plot layout.** Grid tiles use matplotlib's constrained layout engine
+  (`EpochGridView.TILE_LAYOUT`): tiles are resized after rendering, so never
+  call `tight_layout()` in a `_render_tile`. Timeline margins are fixed in
+  points (`timeline/base.py`, `_apply_margins`); a dock with a value axis
+  overrides `_shows_left_axis` / `_shows_right_axis`. In matplotlib 3.11
+  `GridSpec.update` no longer moves existing axes, so set positions from the
+  subplot spec. `tests/test_plot_quality_qt.py` pins the layout defects.
 - **Colour: `spectUI/theme/` only.** `palette.py` holds every colour by *role*
   (`PALETTE.primary`, `SIGNALS.heart_rate`, `categorical(i)`); `qt_style.py`
   builds the Fusion `QPalette`, app stylesheet and QtAds dock stylesheet;
