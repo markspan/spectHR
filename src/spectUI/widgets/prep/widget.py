@@ -52,6 +52,11 @@ _RTOP_COLORS = SIGNALS.rr_class
 _MAX_VISIBLE_RTOPS = 100
 # Fixed axis-fraction height for the IBI annotation band, clear of the trace.
 _Y_IBI = 0.985
+# An IBI arrow and its label are drawn only where the interval is at least
+# this wide on screen (points): a three-digit label at 6 pt needs about 14 pt.
+# Narrower, they pile into each other and the R-peak lines already mark the
+# beats, so the annotation is left out rather than overprinted.
+_IBI_LABEL_MIN_PT = 15.0
 # How near (screen pixels) a click must be to grab / remove a marker.
 _PICK_TOLERANCE_PX = 8.0
 # y-axis margins applied after autoscaling the ECG (fractions of the range).
@@ -156,6 +161,10 @@ class PrepPlotWidget(TimelineView):
     # ------------------------------------------------------------------
     # Main-panel rendering
     # ------------------------------------------------------------------
+
+    def _shows_right_axis(self) -> bool:
+        """The breathing overlay's value axis sits on the right, when present."""
+        return self._model is not None and self._model.has_resp()
 
     def _draw_main(self) -> None:
         """Paint ECG, breathing overlay and R-peak markers (epoch arrows: base)."""
@@ -275,14 +284,23 @@ class PrepPlotWidget(TimelineView):
             times.append(t)
         self._marker_times = np.asarray(times, dtype=float)
 
+        # Screen width of one second, to decide which intervals fit a label.
+        bbox = ax.get_window_extent()
+        span = max(m.window.x_max - m.window.x_min, 1e-9)
+        pt_per_s = bbox.width * 72.0 / self.fig.dpi / span
+
         for i in range(view.times.size):
             if i >= view.ibi.size:
                 continue
             ibi_val = float(view.ibi[i])
             if not np.isfinite(ibi_val) or ibi_val <= 0:
                 continue
+            if ibi_val * pt_per_s < _IBI_LABEL_MIN_PT:
+                continue          # too narrow on screen to annotate legibly
             t0 = float(view.times[i])
             t1 = t0 + ibi_val
+            if t0 < m.window.x_min or t1 > m.window.x_max:
+                continue          # runs past the view: would print outside the panel
             ax.add_patch(FancyArrowPatch(
                 (t0, _Y_IBI), (t1, _Y_IBI), arrowstyle="<->",
                 color=_C_IBI, mutation_scale=10, linewidth=0.8,

@@ -97,6 +97,10 @@ class HRSeriesWidget(TimelineView):
         m: HRModel = self._model  # type: ignore[assignment]
         return m.events.prev_abnormal(before) if (m and m.events is not None) else None
 
+    def _shows_left_axis(self) -> bool:
+        """The value axis (amplitude is meaningful here) sits on the left."""
+        return True
+
     def _draw_main(self) -> None:
         m: HRModel = self._model  # type: ignore[assignment]
         ax = self.ax_main

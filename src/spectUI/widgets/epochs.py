@@ -27,10 +27,14 @@ from PySide6.QtGui import QCursor
 from PySide6.QtWidgets import QInputDialog, QMenu, QVBoxLayout, QWidget
 
 from spectHR.session import Epoch, Session
-from spectUI.theme import PALETTE, SIGNALS, categorical
+from spectUI.theme import PALETTE, SIGNALS, epoch_colours
 
 _EDGE_PX = 8.0     # how near an edge counts as grabbing it (screen px)
 _MIN_SPAN = 0.5    # seconds, an epoch may not be dragged narrower than this
+# A bar at least this wide (points) shows its duration and beat count on one
+# line, or on two lines down to the second width; narrower bars show neither.
+_SUMMARY_MIN_PT = 110.0
+_SUMMARY_TWO_LINE_PT = 48.0
 
 
 class EpochEditorWidget(QWidget):
@@ -125,28 +129,61 @@ class EpochEditorWidget(QWidget):
             ax.set_yticks([])
             return
 
+        # One colour per epoch, shared with every other dock (session order),
+        # however the rows here are sorted.
+        colours = epoch_colours(s.epochs)
+        x_lo, x_hi = self._extent()
+        ax.set_xlim(x_lo, x_hi)
+        pt_per_s = self._points_per_second(x_hi - x_lo)
         for i, (name, ep) in enumerate(epochs):
             active = getattr(ep, "active", True)
+            start, end = float(ep.start), float(ep.end)
             ax.add_patch(Rectangle(
-                (float(ep.start), i - 0.4), float(ep.end) - float(ep.start), 0.8,
-                facecolor=categorical(i), edgecolor=SIGNALS.edge,
-                alpha=0.6 if active else 0.18, zorder=2,
+                (start, i - 0.4), end - start, 0.8,
+                facecolor=colours[name], edgecolor=SIGNALS.edge,
+                alpha=0.6 if active else 0.15, hatch=None if active else "///",
+                linewidth=0.8, zorder=2,
             ))
-            ax.text(float(ep.start), i, f" {float(ep.start):.0f}", va="center",
-                    ha="left", fontsize=7, rotation="vertical", zorder=3)
-            ax.text(float(ep.end), i, f"{float(ep.end):.0f} ", va="center",
-                    ha="right", fontsize=7, rotation="vertical", zorder=3)
+            ax.text(start, i, f" {start:.0f}", va="center", ha="left", fontsize=7,
+                    rotation="vertical", zorder=3)
+            ax.text(end, i, f"{end:.0f} ", va="center", ha="right", fontsize=7,
+                    rotation="vertical", zorder=3)
+            width_pt = (end - start) * pt_per_s
+            summary = self._summary(start, end)
+            if width_pt < _SUMMARY_MIN_PT:
+                summary = summary.replace(" · ", "\n")
+            if width_pt >= _SUMMARY_TWO_LINE_PT:
+                ax.text(0.5 * (start + end), i, summary, va="center", ha="center",
+                        fontsize=8, color=PALETTE.text if active else PALETTE.text_muted,
+                        zorder=3)
 
         ax.set_yticks(range(len(epochs)))
         ax.set_yticklabels(self._rows)
-        for lbl in ax.get_yticklabels():
+        for (name, ep), lbl in zip(epochs, ax.get_yticklabels()):
             lbl.set_picker(True)        # clickable → rename / delete
+            if not getattr(ep, "active", True):
+                lbl.set_color(PALETTE.text_disabled)
         ax.set_ylim(len(epochs) - 0.5, -0.5)   # first epoch on top
         ax.set_xlabel("Time (s)")
-        ax.set_xlim(*self._extent())
+        ax.grid(axis="x")                       # theme's faint dotted grid
+        ax.set_axisbelow(True)
         ax.spines["top"].set_visible(False)
         ax.spines["right"].set_visible(False)
         self.fig.tight_layout()
+
+    def _summary(self, start: float, end: float) -> str:
+        """Duration and beat count of an epoch, e.g. ``641 s · 864 beats``."""
+        text = f"{end - start:.0f} s"
+        hrv = self._session.hrv if self._session is not None else None
+        if hrv is not None:
+            n = int(hrv.window(start, end).times.size)
+            text += f" · {n} beats"
+        return text
+
+    def _points_per_second(self, span_s: float) -> float:
+        """Screen width (points) of one second on the time axis."""
+        width_pt = self.ax.get_window_extent().width * 72.0 / self.fig.dpi
+        return width_pt / max(span_s, 1e-9)
 
     def _extent(self) -> tuple[float, float]:
         s = self._session

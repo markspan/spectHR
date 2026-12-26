@@ -59,6 +59,10 @@ class BPSeriesWidget(TimelineView):
             return None
         return m.bp.times, m.bp.values
 
+    def _shows_left_axis(self) -> bool:
+        """The value axis (amplitude is meaningful here) sits on the left."""
+        return True
+
     def _draw_main(self) -> None:
         m: BPModel = self._model  # type: ignore[assignment]
         ax = self.ax_main

@@ -56,7 +56,7 @@ from spectHR.analysis.poincare import (
     poincare_geometry,
 )
 from spectHR.session import Session
-from spectUI.theme import PALETTE, categorical
+from spectUI.theme import PALETTE, epoch_colours
 from spectUI.theme.qt_style import PANEL_HEADER
 from spectUI.widgets.poincare.drawing import EpochLayer, PoincareView, draw_poincare
 
@@ -202,14 +202,15 @@ class PoincareWidget(QWidget):
         if hrv is None:
             return []
         lag, view = self._view.lag, self._view
+        colours = epoch_colours(self._session.epochs)   # shared with every dock
         rows = []
-        for i, (name, ep) in enumerate(self._session.epochs.items()):
+        for name, ep in self._session.epochs.items():
             active = bool(getattr(ep, "active", True))
             events = hrv.window(float(ep.start), float(ep.end))
             cloud = poincare_cloud(events, lag)
             lag1 = cloud if lag == 1 else poincare_cloud(events, 1)
             density = poincare_density(cloud) if (active and view.show_density) else None
-            layer = EpochLayer(name=name, colour=self._color(i), cloud=cloud,
+            layer = EpochLayer(name=name, colour=colours[name], cloud=cloud,
                                geometry=poincare_geometry(events, cloud), density=density)
             rows.append((layer, active, heart_rate_asymmetry(lag1)))
         return rows
@@ -357,11 +358,6 @@ class PoincareWidget(QWidget):
             if d[i] < best_d:
                 best_d, best = d[i], (name, i)
         return best
-
-    @staticmethod
-    def _color(i: int) -> str:
-        """The qualitative theme colour of the *i*-th epoch."""
-        return categorical(i)
 
 
 def _fmt(value, decimals: int) -> str:

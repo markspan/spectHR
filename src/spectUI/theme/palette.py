@@ -154,6 +154,17 @@ def categorical(index: int) -> str:
     return CATEGORICAL[index % len(CATEGORICAL)]
 
 
+def epoch_colours(epoch_names) -> dict[str, str]:
+    """``{epoch: colour}``, by each epoch's position in the recording.
+
+    Every dock colours an epoch through this one mapping (pass the session's
+    ``epochs`` in their stored order), so "epoch #1" has the same colour in the
+    Epochs editor, the Poincaré plot and on the timelines, however a dock
+    happens to sort its own rows.
+    """
+    return {name: categorical(i) for i, name in enumerate(epoch_names)}
+
+
 def log_level_colours() -> Mapping[int, str]:
     """Text colour per :mod:`logging` level, for the log dock."""
     import logging

@@ -35,6 +35,7 @@ from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg as FigureCanvas
 from matplotlib.figure import Figure
 from matplotlib.patches import FancyArrowPatch
 from matplotlib.ticker import MultipleLocator
+from matplotlib.transforms import offset_copy
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
 
@@ -47,20 +48,29 @@ from spectUI.common import (
     swap_canvas,
 )
 from spectUI.icons import Icon
-from spectUI.theme import PALETTE, SIGNALS
+from spectUI.theme import PALETTE, SIGNALS, epoch_colours
 from spectUI.widgets.timeline.model import TimelineModel
 
 # Colours shared across timeline docks (from the theme).
 _C_OVERVIEW = SIGNALS.overview
-_C_EPOCH = SIGNALS.epoch_marker
 
 # Debounce (ms) coalescing rapid window changes into one repaint.
 _REDRAW_DEBOUNCE_MS = 160
 # Fraction of the rectangle width that counts as grabbing an edge vs the body.
 _EDGE_GRAB_FRAC = 0.3
-# Epoch-arrow layout (axis-fraction y above the trace).
-_EPOCH_BASE_Y = 1.04
-_EPOCH_LANE_STEP = 0.03
+
+# Figure margins, in points.  Points, not figure fractions: tick labels have a
+# fixed size in points whatever the window size or DPI, so fractional margins
+# clip them on a narrow dock (the "120" bpm label read "20").  Recomputed from
+# the canvas size on every resize, see TimelineView._apply_margins.
+_MARGIN_AXIS_PT = 58.0      # side with a value axis: tick labels + axis label
+_MARGIN_BARE_PT = 12.0      # side without one
+_MARGIN_BOTTOM_PT = 36.0    # overview tick labels + "Time (s)"
+_MARGIN_GAP_PT = 24.0       # main-panel tick labels, above the overview
+_MARGIN_TOP_PT = 8.0        # above the epoch lanes (or the panel)
+# Epoch-arrow lanes stacked above the main panel.
+_LANE_PT = 15.0
+_LANE_BASE_PT = 4.0
 
 
 class TimelineView(QWidget):
@@ -176,6 +186,8 @@ class TimelineView(QWidget):
         x_min, x_max = m.window.x_min, m.window.x_max
         self._model = self._build_model(m.session, self._config)
         self._model.window.x_min, self._model.window.x_max = x_min, x_max
+        self._epoch_lanes = self._assign_epoch_lanes()   # epochs may have changed
+        self._apply_margins()
         self._draw_overview_static()
         self.redraw()
 
@@ -255,12 +267,80 @@ class TimelineView(QWidget):
     def _build_figure(self) -> None:
         """Create a fresh main-over-overview figure."""
         self.fig = Figure(facecolor=PALETTE.surface)
-        gs = self.fig.add_gridspec(
-            2, 1, height_ratios=list(self.MAIN_OVERVIEW_RATIO), hspace=0.12,
-            left=0.03, right=0.97, top=0.93, bottom=0.07,
+        self._gs = self.fig.add_gridspec(
+            2, 1, height_ratios=list(self.MAIN_OVERVIEW_RATIO))
+        self.ax_main = self.fig.add_subplot(self._gs[0])
+        self.ax_overview = self.fig.add_subplot(self._gs[1])
+        self._epoch_lanes = self._assign_epoch_lanes()
+        self._apply_margins()
+
+    # -- margins -------------------------------------------------------------
+
+    def _shows_left_axis(self) -> bool:
+        """True when the main panel shows a value axis on the left (override)."""
+        return False
+
+    def _shows_right_axis(self) -> bool:
+        """True when the main panel shows a value axis on the right (override)."""
+        return False
+
+    def _apply_margins(self) -> None:
+        """Lay the two panels out with margins fixed in points (see constants).
+
+        Converts the point margins to figure fractions for the current canvas
+        size, leaving room above the main panel for every epoch lane.
+        """
+        fig = getattr(self, "fig", None)
+        if fig is None:
+            return
+        w_pt, h_pt = (float(v) * 72.0 for v in fig.get_size_inches())
+        if w_pt <= 0 or h_pt <= 0:
+            return
+        left = _MARGIN_AXIS_PT if self._shows_left_axis() else _MARGIN_BARE_PT
+        right = _MARGIN_AXIS_PT if self._shows_right_axis() else _MARGIN_BARE_PT
+        lanes = max(len(set(getattr(self, "_epoch_lanes", {}).values())), 0)
+        top = _MARGIN_TOP_PT + (_LANE_BASE_PT + lanes * _LANE_PT if lanes else 0.0)
+        plot_h = h_pt - top - _MARGIN_BOTTOM_PT - _MARGIN_GAP_PT
+        if plot_h <= 20.0 or left + right >= w_pt - 20.0:
+            return                                    # too small to lay out
+        mean_axes_h = plot_h / 2.0
+        self._gs.update(
+            left=left / w_pt, right=1.0 - right / w_pt,
+            top=1.0 - top / h_pt, bottom=_MARGIN_BOTTOM_PT / h_pt,
+            hspace=_MARGIN_GAP_PT / mean_axes_h,
         )
-        self.ax_main = self.fig.add_subplot(gs[0])
-        self.ax_overview = self.fig.add_subplot(gs[1])
+        # GridSpec.update no longer moves axes that already exist (matplotlib
+        # 3.11), so place each one, twins included, from its subplot spec.
+        for ax in fig.axes:
+            spec = ax.get_subplotspec()
+            if spec is not None:
+                ax.set_position(spec.get_position(fig))
+
+    def _assign_epoch_lanes(self) -> dict[str, int]:
+        """``{epoch: lane}`` for the active epochs over the whole recording.
+
+        Overlapping epochs go to different lanes.  Assigned once per load (not
+        per visible window) so an epoch keeps its lane while scrolling and the
+        headroom above the panel never jumps.
+        """
+        m = self._model
+        if m is None or not m.session.epochs:
+            return {}
+        spans = sorted(
+            (float(ep.start), float(ep.end), name)
+            for name, ep in m.session.epochs.items() if getattr(ep, "active", True)
+        )
+        lane_end: list[float] = []
+        lanes: dict[str, int] = {}
+        for start, end, name in spans:
+            lane = next((i for i, last in enumerate(lane_end) if start >= last),
+                        len(lane_end))
+            if lane == len(lane_end):
+                lane_end.append(end)
+            else:
+                lane_end[lane] = end
+            lanes[name] = lane
+        return lanes
 
     def _mount_canvas(self) -> None:
         """Swap in a canvas backed by the freshly built figure."""
@@ -311,48 +391,46 @@ class TimelineView(QWidget):
     def _draw_epoch_arrows(self) -> None:
         """Draw labelled double-headed arrows for active epochs above the panel.
 
-        Epochs are clipped to the visible window and stacked into lanes so
-        overlapping spans do not collide.  Drawn in axis-fraction y so they
-        float above the trace regardless of amplitude.
+        Each active epoch sits in its lane (:meth:`_assign_epoch_lanes`), drawn
+        in its own colour (the one every dock uses for it) and clipped to the
+        visible window.  Lanes are placed in points above the panel's top edge,
+        so they keep their spacing whatever the panel height.
         """
         ax, m = self.ax_main, self._model
         assert ax is not None and m is not None
-        if not m.session.epochs:
+        lanes = getattr(self, "_epoch_lanes", {})
+        if not m.session.epochs or not lanes:
             return
 
+        colours = epoch_colours(m.session.epochs)
         x0, x1 = m.window.x_min, m.window.x_max
-        visible: list[tuple[str, float, float]] = []
-        for name, ep in m.session.epochs.items():
-            if not getattr(ep, "active", True):
+        for name, lane in lanes.items():
+            ep = m.session.epochs.get(name)
+            if ep is None:
                 continue
-            a = max(float(ep.start), x0)
-            b = min(float(ep.end), x1)
-            if b > a:
-                visible.append((name, a, b))
-        if not visible:
-            return
-
-        visible.sort(key=lambda item: item[1])
-        lane_end: list[float] = []
-        xform = ax.get_xaxis_transform()
-        for name, a, b in visible:
-            lane = next((i for i, end in enumerate(lane_end) if a >= end), len(lane_end))
-            if lane == len(lane_end):
-                lane_end.append(b)
-            else:
-                lane_end[lane] = b
-            y = _EPOCH_BASE_Y + lane * _EPOCH_LANE_STEP
+            a, b = max(float(ep.start), x0), min(float(ep.end), x1)
+            if b <= a:
+                continue
+            # An arrowhead marks a real boundary; a side that runs on past the
+            # visible window ends flat instead of implying an end that isn't there.
+            open_left, open_right = float(ep.start) < x0, float(ep.end) > x1
+            style = {(False, False): "<->", (True, False): "->",
+                     (False, True): "<-", (True, True): "-"}[(open_left, open_right)]
+            y_pt = _LANE_BASE_PT + (lane + 0.5) * _LANE_PT
+            xform = offset_copy(ax.get_xaxis_transform(), fig=self.fig,
+                                y=y_pt, units="points")
+            colour = colours.get(name, SIGNALS.epoch_marker)
             ax.add_patch(FancyArrowPatch(
-                (a, y), (b, y), arrowstyle="<->",
-                color=_C_EPOCH, mutation_scale=18.0, linewidth=0.5,
-                transform=xform, clip_on=False, zorder=4,
+                (a, 1.0), (b, 1.0), arrowstyle=style, color=colour,
+                mutation_scale=14.0, linewidth=0.9, transform=xform,
+                clip_on=False, zorder=4,
             ))
             ax.text(
-                0.5 * (a + b), y, str(name),
-                ha="center", va="center", fontsize=8, color=_C_EPOCH,
-                transform=xform, clip_on=False, zorder=5,
-                bbox=dict(boxstyle="round,pad=0.2", facecolor=SIGNALS.annotation_bg,
-                          edgecolor="none", alpha=0.85),
+                0.5 * (a + b), 1.0, str(name), ha="center", va="center",
+                fontsize=8, color=PALETTE.text, transform=xform, clip_on=False,
+                zorder=5,
+                bbox=dict(boxstyle="round,pad=0.15", facecolor=SIGNALS.annotation_bg,
+                          edgecolor="none", alpha=0.9),
             )
 
     def _draw_overview_static(self) -> None:
@@ -365,20 +443,25 @@ class TimelineView(QWidget):
             t, v = decimate_minmax(data[0], data[1])
             ax.plot(t, v, linewidth=0.25, alpha=0.5, color=_C_OVERVIEW)
             ext = m.extent if m.extent is not None else (float(data[0][0]), float(data[0][-1]))
-            self._set_time_axis(ax, ext[0], ext[1])
+            self._set_time_axis(ax, ext[0], ext[1], label=True)
         style_axis_clean(ax)
         ax.set_yticks([])
         self.overview_window = OverviewWindow(ax, m.window.x_min, m.window.x_max)
 
     @staticmethod
-    def _set_time_axis(ax: Axes, x_min: float, x_max: float) -> None:
-        """Set x-limits and pick a readable tick spacing for the window width."""
+    def _set_time_axis(ax: Axes, x_min: float, x_max: float, *, label: bool = False) -> None:
+        """Set x-limits and pick a readable tick spacing for the window width.
+
+        Only the overview (bottom panel) carries the "Time (s)" label: the two
+        panels share the unit, and a label under the main panel would collide
+        with the overview strip.
+        """
         ax.set_xlim(x_min, x_max)
         width = max(x_max - x_min, 1e-6)
         major = math.pow(10, round(math.log10(width)) - 1)
         ax.xaxis.set_major_locator(MultipleLocator(major))
         ax.xaxis.set_minor_locator(MultipleLocator(major / 5))
-        ax.set_xlabel("Time (s)")
+        ax.set_xlabel("Time (s)" if label else "")
 
     # ------------------------------------------------------------------
     # Redraw scheduling
@@ -402,8 +485,9 @@ class TimelineView(QWidget):
         super().hideEvent(event)
 
     def _on_canvas_resize(self, event) -> None:  # noqa: ARG002
-        """Drop the blit cache; its pixel dimensions no longer match the canvas."""
+        """Re-fit the point-based margins; drop the stale-sized blit cache."""
         self._overview_bg = None
+        self._apply_margins()
 
     # ------------------------------------------------------------------
     # Navigation actions (toolbar)

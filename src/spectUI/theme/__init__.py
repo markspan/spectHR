@@ -29,6 +29,7 @@ from spectUI.theme.palette import (
     SignalColours,
     categorical,
     contrast_text,
+    epoch_colours,
     log_level_colours,
     rgba,
 )
@@ -42,6 +43,7 @@ __all__ = [
     "apply_theme",
     "categorical",
     "contrast_text",
+    "epoch_colours",
     "log_level_colours",
     "rgba",
 ]
