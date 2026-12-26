@@ -1,5 +1,5 @@
 # Copyright (C) 2025 Mark Span <m.m.span@rug.nl>
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: GPL-2.0-only
 """Headless-safe hook for resolving ambiguous CARSPAN epoch codes.
 
 A CARSPAN ``.evt`` file with more than two distinct non-RTop event codes

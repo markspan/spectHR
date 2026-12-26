@@ -1,5 +1,5 @@
 # Copyright (C) 2025 Mark Span <m.m.span@rug.nl>
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: GPL-2.0-only
 """
 Offscreen tests for the ribbon (``spectUI.ribbon``) and the command layout
 (``spectUI.actions`` / ``spectUI.commands``) in the main window.

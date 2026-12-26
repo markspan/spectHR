@@ -1,5 +1,5 @@
 # Copyright (C) 2025 Mark Span <m.m.span@rug.nl>
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: GPL-2.0-only
 """spectHR.dataset, file loaders and pre-processing for physiological recordings.
 
 This package turns files on disk into a :class:`~spectHR.session.Session`:

@@ -1,5 +1,5 @@
 # Copyright (C) 2025 Mark Span <m.m.span@rug.nl>
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: GPL-2.0-only
 """
 Spectrogram docks: :class:`SpectrogramPlotWidget` (2-D heat map) and
 :class:`Spectrogram3DPlotWidget` (interactive 3-D surface).

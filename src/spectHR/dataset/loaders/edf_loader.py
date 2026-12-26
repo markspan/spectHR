@@ -1,5 +1,5 @@
 # Copyright (C) 2025 Mark Span <m.m.span@rug.nl>
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: GPL-2.0-only
 """EDF / EDF+C loader, primary target is VU-AMS 5fs exports."""
 from __future__ import annotations
 

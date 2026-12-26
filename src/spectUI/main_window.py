@@ -1,5 +1,5 @@
 # Copyright (C) 2025 Mark Span <m.m.span@rug.nl>
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: GPL-2.0-only
 """
 spectUI main window.
 
@@ -625,7 +625,7 @@ class MainWindow(QMainWindow):
             f"<h3>spectHR {__version__}</h3>"
             "<p>Heart-rate variability analysis: a Python reimplementation of "
             "CARSPAN (Mulder, Hofstetter &amp; van Roon).</p>"
-            "<p>Licensed under the GNU General Public License v3.</p>"
+            "<p>Licensed under the GNU General Public License, version 2 only.</p>"
             "<p>Icons and colours follow the sister project "
             f"<a href='{ALAKAZAM_URL}'>Alakazam</a>.</p>"
             f"<p><a href='{PROJECT_URL}'>{PROJECT_URL}</a></p>",

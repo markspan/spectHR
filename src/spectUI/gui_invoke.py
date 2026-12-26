@@ -1,5 +1,5 @@
 # Copyright (C) 2025 Mark Span <m.m.span@rug.nl>
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: GPL-2.0-only
 """Run a callable on the GUI thread from any worker thread.
 
 Qt widgets may only be created and used on the thread that owns the

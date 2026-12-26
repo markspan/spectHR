@@ -1,5 +1,5 @@
 # Copyright (C) 2025 Mark Span <m.m.span@rug.nl>
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: GPL-2.0-only
 """Tests for :mod:`spectHR.analysis.metric_info` (Results-table presentation)."""
 from __future__ import annotations
 

@@ -1,5 +1,5 @@
 # Copyright (C) 2025 Mark Span <m.m.span@rug.nl>
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: GPL-2.0-only
 """Single source of truth for the spectHR package version.
 
 Bumped by the release workflow (``.github/workflows/release.yml``)

@@ -21,8 +21,9 @@ Adding an icon: draw the SVG in the style above, save it here as
 
 The style, and the icons below, come from the sister project
 [Alakazam](https://github.com/markspan/alakazam) (`src/Icons/`, commit
-`3c431dc`), GPL-3.0, by the same author. They are copied unchanged under a
-spectHR name:
+`3c431dc`), by the same author, who licenses them to spectHR under
+GPL-2.0-only, spectHR's own licence (Alakazam itself is GPL-2.0-only too).
+They are copied unchanged under a spectHR name:
 
 | spectHR icon | Alakazam original |
 |---|---|

@@ -1,5 +1,5 @@
 # Copyright (C) 2025 Mark Span <m.m.span@rug.nl>
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: GPL-2.0-only
 from spectUI.common.line_handler import LineHandler
 from spectUI.common.plot_zoom import (
     Y_TOP_FLOOR,

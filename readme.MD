@@ -1778,7 +1778,7 @@ LLM's were used in the creation of the documentation and the (re-)structuring of
 
 ## License
 
-spectHR is released under the GNU GPL-3.0 license. See the [LICENSE](LICENSE) file for details.
+spectHR is released under the GNU General Public License, version 2 only (GPL-2.0-only). See the [LICENSE](LICENSE) file for details.
 
 ---
 

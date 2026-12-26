@@ -1,5 +1,5 @@
 # Copyright (C) 2025 Mark Span <m.m.span@rug.nl>
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: GPL-2.0-only
 """Min/max-envelope decimation for cheap overview rendering.
 
 A pure-numpy data-reduction routine: it has no Qt or matplotlib

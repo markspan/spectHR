@@ -1,5 +1,5 @@
 # Copyright (C) 2025 Mark Span <m.m.span@rug.nl>
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: GPL-2.0-only
 """
 Saved dock perspectives (named layouts) must survive across sessions: closing
 the app writes them to QSettings, the next launch reads them back.  This test
