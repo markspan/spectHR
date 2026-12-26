@@ -15,7 +15,8 @@ env:
   ENTRYPOINT: "src/spectUI/main_window.py"
 
   RESOURCES_SRC_DIR: "src/spectUI/resources"
-  RESOURCES_DST_DIR: "resources"
+  # Next to the spectUI package, where spectUI/icons.py looks for the icons.
+  RESOURCES_DST_DIR: "spectUI/resources"
 
   WIN_ICON_ICO: "spectHR.ico"
 

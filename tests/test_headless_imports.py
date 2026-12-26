@@ -25,7 +25,7 @@ import pytest
 
 # Top-level package names that must never appear in sys.modules after a
 # pure spectHR import.
-FORBIDDEN_ROOTS = ("PySide6", "shiboken6", "spectUI", "qtawesome")
+FORBIDDEN_ROOTS = ("PySide6", "shiboken6", "spectUI")
 
 # The headless surface that must import Qt-free: the package root, the
 # config bridge, the analysis layer, the dataset, and every loader.

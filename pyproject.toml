@@ -17,7 +17,6 @@ dependencies = [
     "matplotlib",
     "PySide6",
     "PySide6-QtAds>=4.4",
-    "qtawesome",
     "numpy",
     "scipy",
     "pyxdf",
@@ -36,6 +35,10 @@ package-dir = { "" = "src" }
 
 [tool.setuptools.packages]
 find = { where = ["src"] , include = ["spectUI*", "spectHR*"]}
+
+[tool.setuptools.package-data]
+# Icons and images the UI loads at runtime (see spectUI/icons.py).
+spectUI = ["resources/*.png", "resources/icons/*.svg", "resources/icons/*.md"]
 
 [tool.setuptools.dynamic]
 version = { attr = "spectHR._version.__version__" }

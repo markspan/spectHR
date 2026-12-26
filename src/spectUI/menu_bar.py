@@ -17,20 +17,20 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-import qtawesome as qta
 from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import QApplication, QToolButton, QVBoxLayout, QWidget
 
 from spectUI.docks import VIEW_LABELS
+from spectUI.icons import Icon, load_icon
 from spectUI.perspectives import PerspectiveMenu
 
 if TYPE_CHECKING:
     from spectUI.main_window import MainWindow
 
 
-def _make_action(window, icon: str, text: str, slot, shortcut: str | None = None) -> QAction:
-    act = QAction(qta.icon(icon), text, window)
+def _make_action(window, icon: Icon, text: str, slot, shortcut: str | None = None) -> QAction:
+    act = QAction(load_icon(icon), text, window)
     if shortcut:
         act.setShortcut(QKeySequence(shortcut))
     act.triggered.connect(slot)
@@ -39,11 +39,11 @@ def _make_action(window, icon: str, text: str, slot, shortcut: str | None = None
 
 def build_menu_and_toolbar(window: "MainWindow") -> None:
     """Build the menus + toolbar on *window* and store back its action handles."""
-    window._edit_act     = _make_action(window, "fa5s.cog",              "&Edit settings…",       window.edit_workspace,          "Ctrl+E")
-    window._load_act     = _make_action(window, "fa5s.file-import",      "&Load settings…",       window.open_workspace,          "Ctrl+O")
-    window._save_act     = _make_action(window, "fa5s.save",             "&Save settings",        window.save_workspace,          "Ctrl+S")
-    window._settings_act = _make_action(window, "fa5s.folder-open",      "Directory &settings…",  window.open_directory_settings, "Ctrl+Shift+S")
-    window._doc_act      = _make_action(window, "fa5s.question-circle",  "&Documentation",        window._open_docs,              "Ctrl+D")
+    window._edit_act     = _make_action(window, Icon.SETTINGS_EDIT,     "&Edit settings…",       window.edit_workspace,          "Ctrl+E")
+    window._load_act     = _make_action(window, Icon.SETTINGS_LOAD,     "&Load settings…",       window.open_workspace,          "Ctrl+O")
+    window._save_act     = _make_action(window, Icon.SETTINGS_SAVE,     "&Save settings",        window.save_workspace,          "Ctrl+S")
+    window._settings_act = _make_action(window, Icon.DIRECTORIES,       "Directory &settings…",  window.open_directory_settings, "Ctrl+Shift+S")
+    window._doc_act      = _make_action(window, Icon.HELP,             "&Documentation",        window._open_docs,              "Ctrl+D")
 
     # ---- Settings menu ----
     ws_menu = window.menuBar().addMenu("&Settings")

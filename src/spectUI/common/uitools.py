@@ -23,12 +23,11 @@ from __future__ import annotations
 from typing import Callable, Iterable
 
 import matplotlib.patches as patches
-import qtawesome as qta
 from matplotlib.axes import Axes
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg as FigureCanvas
 from matplotlib.figure import Figure
 from PySide6.QtCore import QSize, Qt
-from PySide6.QtGui import QIcon, QKeySequence, QShortcut, QTransform
+from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QBoxLayout,
     QGridLayout,
@@ -43,6 +42,7 @@ from PySide6.QtWidgets import (
 # in ``spectHR.signal.decimation`` and is re-exported here (and via
 # ``spectUI.common``) so the plot widgets' imports keep working unchanged.
 from spectHR.signal.decimation import decimate_minmax  # noqa: E402,F401
+from spectUI.icons import Icon, load_icon
 from spectUI.theme import SIGNALS
 
 # ---------------------------------------------------------------------------
@@ -111,34 +111,30 @@ class OverviewWindow:
 # ---------------------------------------------------------------------------
 
 
+#: Side (px) of a navigation-bar icon and of the square button around it.
+NAV_ICON_PX = 24
+NAV_BUTTON_PX = 32
+
+
 def make_nav_button(
-    icon_name: str | None,
+    icon: Icon | None,
     callback: Callable,
     *,
-    rotate: int | bool = False,
     tooltip: str | None = None,
 ) -> QPushButton:
-    """Create a flat icon button for the navigation bar."""
+    """Create a flat, square icon button for a timeline navigation bar.
+
+    The button is flat (no frame) until hovered, when the application
+    stylesheet gives it the theme's hover background, as Alakazam's ribbon
+    buttons do.
+    """
     btn = QPushButton()
-    if icon_name:
-        icon = qta.icon(icon_name)
-        if rotate:
-            pixmap = icon.pixmap(QSize(24, 24))
-            transform = QTransform().rotate(rotate if isinstance(rotate, int) else 0)
-            icon = QIcon(pixmap.transformed(transform))
-        btn.setIcon(icon)
-        btn.setIconSize(QSize(24, 24))
+    if icon is not None:
+        btn.setIcon(load_icon(icon))
+        btn.setIconSize(QSize(NAV_ICON_PX, NAV_ICON_PX))
     btn.setFlat(True)
-    btn.setStyleSheet(
-        """
-        QPushButton {
-            margin: 4px;
-            width: 28px;
-            height: 28px;
-            border: none;
-        }
-        """
-    )
+    btn.setFixedSize(NAV_BUTTON_PX, NAV_BUTTON_PX)
+    btn.setStyleSheet("QPushButton { padding: 0px; margin: 2px; }")
     btn.clicked.connect(callback)
     if tooltip:
         btn.setToolTip(tooltip)

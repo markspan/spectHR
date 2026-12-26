@@ -46,6 +46,7 @@ from spectUI.common import (
     style_axis_clean,
     swap_canvas,
 )
+from spectUI.icons import Icon
 from spectUI.theme import PALETTE, SIGNALS
 from spectUI.widgets.timeline.model import TimelineModel
 
@@ -237,14 +238,14 @@ class TimelineView(QWidget):
     def _nav_button_specs(self):
         """``(icon, slot, kwargs)`` triples for the navigation bar."""
         return [
-            ("fa6s.right-to-bracket", self.go_to_start, dict(rotate=180, tooltip="Goto Start")),
-            ("fa6s.backward", self.pan_left, dict(tooltip="Pan Left")),
-            ("fa6s.square-caret-left", self.prev, dict(tooltip=self.PREV_TOOLTIP)),
-            ("ei.zoom-in", self.zoom_in, dict(tooltip="Zoom In")),
-            ("ei.zoom-out", self.zoom_out, dict(tooltip="Zoom Out")),
-            ("fa6s.square-caret-right", self.next, dict(tooltip=self.NEXT_TOOLTIP)),
-            ("fa6s.forward", self.pan_right, dict(tooltip="Pan Right")),
-            ("fa6s.right-to-bracket", self.go_to_end, dict(tooltip="Goto End")),
+            (Icon.NAV_FIRST, self.go_to_start, dict(tooltip="Go to start")),
+            (Icon.NAV_BACK, self.pan_left, dict(tooltip="Pan left")),
+            (Icon.NAV_PREV, self.prev, dict(tooltip=self.PREV_TOOLTIP)),
+            (Icon.ZOOM_IN, self.zoom_in, dict(tooltip="Zoom in")),
+            (Icon.ZOOM_OUT, self.zoom_out, dict(tooltip="Zoom out")),
+            (Icon.NAV_NEXT, self.next, dict(tooltip=self.NEXT_TOOLTIP)),
+            (Icon.NAV_FORWARD, self.pan_right, dict(tooltip="Pan right")),
+            (Icon.NAV_LAST, self.go_to_end, dict(tooltip="Go to end")),
         ]
 
     # ------------------------------------------------------------------
