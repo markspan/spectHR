@@ -132,7 +132,7 @@ def dock_stylesheet() -> str:
     Every dock tab sits on the header grey.  The current tab of each area
     turns white with a grey underline; the tab of the dock holding keyboard
     focus (QtAds' focus highlighting) gets Alakazam's blue underline and blue
-    text.  Both stay white so the blue tab icons remain visible.
+    text.
     """
     p = PALETTE
     return f"""

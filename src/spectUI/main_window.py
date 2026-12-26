@@ -57,7 +57,6 @@ from spectUI.dock_protocol import EmitsAnnotation, EmitsEpochsChanged, EmitsPlot
 from spectUI.docks import (
     CENTRE_DOCKS,
     DOCK_EPOCHS,
-    DOCK_ICONS,
     DOCK_LOG,
     DOCK_PREPROCESSING,
     DOCK_REQUIRES,
@@ -200,9 +199,6 @@ class MainWindow(QMainWindow):
         dock = CDockWidget(self._dock_manager, title)
         dock.setObjectName(obj_name)
         dock.setWidget(widget)
-        icon = DOCK_ICONS.get(obj_name)
-        if icon is not None:
-            dock.setIcon(load_icon(icon))   # shown on the dock's tab
         self._docks[obj_name] = dock
         if area is not None:
             self._dock_manager.addDockWidget(area, dock)

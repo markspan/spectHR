@@ -92,7 +92,7 @@ normalisation, downsampling for rendering) but never signal processing.
 
 ## UI layout (`src/spectUI/`)
 
-- `main_window.py`, wires every dock; `_LoadWorker` runs the load+preprocess
+- `main_window.py`, wires every dock and holds the command slots; `_LoadWorker` runs the load+preprocess
   pipeline on a background thread; `DataCoordinator` (`coordinator.py`) does
   dependency-aware refresh across docks via a `DataChange` flag mask.
 - Three dock families:
@@ -105,6 +105,31 @@ normalisation, downsampling for rendering) but never signal processing.
     spectrogram(+3D) subclass it.
   - **Standalone** (`widgets/poincare.py`, `widgets/epochs.py`,
     `widgets/results.py`).
+
+### Look and commands: theme, icons, ribbon
+
+The look follows the sister project [Alakazam](https://github.com/markspan/alakazam)
+(`git clone` it read-only for reference: `src/Icons/`, `src/AlakazamRibbon.html`).
+
+- **Colour: `spectUI/theme/` only.** `palette.py` holds every colour by *role*
+  (`PALETTE.primary`, `SIGNALS.heart_rate`, `categorical(i)`); `qt_style.py`
+  builds the Fusion `QPalette`, app stylesheet and QtAds dock stylesheet;
+  `mpl_style.py` the matplotlib defaults and `style_title_chip`. Never write a
+  colour literal elsewhere: `tests/test_theme_colours.py` fails on any hex,
+  named or plot-format colour outside the theme package. Need a new colour?
+  Add a role. (Exception: the default *band* colours in `parameters.py` are user
+  settings, allow-listed in that test.)
+- **Icons: `spectUI/icons.py`.** `load_icon(Icon.X)`; one `Icon` member per SVG
+  in `resources/icons/` (24×24, stroke `#4a7fc9`, accent `#d0454a`, nothing
+  else: the loader recolours those for the disabled state). Borrowed Alakazam
+  icons are credited in `resources/icons/README.md`. No icon fonts.
+- **Commands: `actions.py` → `commands.py` → `ribbon.py`.** A new command is an
+  `ActionSpec` in `actions.py` (text, ribbon label, icon, shortcut, slot name,
+  `needs_session`) plus a `MainWindow` method; place it by adding its key to
+  `RIBBON` and/or `MENUS` in `commands.py`. One `QAction` backs the menu entry,
+  the ribbon button and the shortcut. `ribbon.py` is generic (no spectHR
+  knowledge). Dock icons / short ribbon labels: `DOCK_ICONS` /
+  `DOCK_SHORT_LABELS` in `docks.py`.
 
 ## Preprocessing pipeline (`spectHR/dataset/preprocessing.py`)
 
@@ -139,7 +164,7 @@ tests can isolate to a temp `.ini`.
 ## Working conventions
 
 - **Run tests:** `.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider`
-  (Windows; the venv is `.venv`). Full suite is ~420 tests, runs in ~45 s.
+  (Windows; the venv is `.venv`). Full suite is ~470 tests, runs in ~60 s.
 - **Qt tests MUST be subprocess-isolated**, importing spectUI/Qt into the
   shared pytest process segfaults. The `*_qt.py` tests build a session, render
   offscreen (`QT_QPA_PLATFORM=offscreen`) and assert inside a `subprocess`
@@ -168,7 +193,8 @@ tests can isolate to a temp `.ini`.
 ## Export
 
 `spectHR/analysis/exporter.py` (`EpochExporter`) is ported to `Session` and
-wired to the Results dock's **Export…** button: it writes `<name>.csv` (the
+wired to the Results dock's **Export…** button and the ribbon's *Export
+results* command (`MainWindow.export_results`): it writes `<name>.csv` (the
 metrics table) + `<name>.h5` (all per-epoch arrays + summary scalars via the
 recursive `_h5_write_node` walker), then optionally the open dock figures as
 PDFs (`MainWindow._export_plots`, named `{datafile}_{dock}_{epoch}.pdf`). The

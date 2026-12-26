@@ -34,6 +34,7 @@ from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
+    QFrame,
     QHBoxLayout,
     QLabel,
     QScrollArea,
@@ -52,6 +53,7 @@ from spectUI.common import (
 )
 from spectUI.plot_worker import DockScheduler
 from spectUI.theme import PALETTE, SIGNALS
+from spectUI.theme.mpl_style import style_title_chip
 
 #: A tile never shrinks below this height (px) however short the dock is.
 _MIN_TILE_PX = 170
@@ -239,10 +241,15 @@ class EpochGridView(QWidget):
 
     def _make_tile(self, record) -> QWidget:
         label, result = record
-        tile = QWidget()
+        # A thin card frame around each tile, as Alakazam frames its tiles.
+        tile = QFrame()
+        tile.setObjectName("epochTile")
+        tile.setStyleSheet(
+            f"QFrame#epochTile {{ border: 1px solid {PALETTE.border}; border-radius: 3px; }}"
+        )
         tile.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         layout = QVBoxLayout(tile)
-        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setContentsMargins(1, 1, 1, 1)
         fig = Figure(figsize=(3.2, 2.4), facecolor=PALETTE.surface)
         canvas = FigureCanvas(fig)
         layout.addWidget(canvas)
@@ -260,6 +267,8 @@ class EpochGridView(QWidget):
             ax.set_yticks([])
         else:
             self._render_tile(fig, label, result)
+            for ax in fig.axes:
+                style_title_chip(ax)
         canvas.draw_idle()
         # Expose the primary axis + canvas and remember the data-driven y-top so
         # the equal-y link / arrow zoom can rescale without re-rendering.

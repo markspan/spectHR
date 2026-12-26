@@ -48,6 +48,23 @@ def matplotlib_rc() -> dict[str, Any]:
     }
 
 
+def style_title_chip(ax) -> None:
+    """Draw *ax*'s title as a chip in Alakazam's tile-title colour.
+
+    Alakazam heads every plot tile with a lavender strip naming it; on a
+    matplotlib figure the equivalent is a rounded box behind the title.  The
+    box is part of the figure, so exported plots carry it too.  Axes without
+    a title are left alone.
+    """
+    title = ax.title
+    if title.get_text():
+        title.set_bbox({
+            "boxstyle": "round,pad=0.3",
+            "facecolor": PALETTE.tile_title,
+            "edgecolor": "none",
+        })
+
+
 def apply_matplotlib_style() -> None:
     """Install :func:`matplotlib_rc` into the global ``rcParams``."""
     import matplotlib

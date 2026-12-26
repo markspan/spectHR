@@ -228,7 +228,7 @@ In short: use ms²/Hz when you care about the absolute size of the millisecond f
 ## Getting started
 
 1. Launch the application. On first run it creates a default settings file, `~/workspace.json`, holding both the analysis parameters and your working directories (defaulting to a folder under Documents).
-2. Open **Settings → Directory settings…** to point spectHR at the folder where your data files live, then **Settings → Save settings** (Ctrl+S) to keep it. Settings persist between sessions only when you save them.
+2. Click **Directories** on the ribbon (or **Settings → Directories…**) to point spectHR at the folder where your data files live, then **Save settings** (Ctrl+S) to keep it. Settings persist between sessions only when you save them.
 3. Your files appear in the tree on the left. Click one to load it.
 4. Work through the tabs from left to right: clean the ECG, define your epochs, then read the results.
 
@@ -236,7 +236,20 @@ In short: use ms²/Hz when you care about the absolute size of the millisecond f
 
 ## The interface at a glance
 
-The window is divided into two areas. On the left is a narrow **file tree** listing all datasets in your configured data folder. On the right is the main **analysis area**, organised into tabs (those that need a channel the recording lacks, Blood Pressure, Transfer, stay disabled):
+Across the top runs the **ribbon**, a command bar in the style of the sister project [Alakazam](https://github.com/markspan/alakazam):
+
+![The spectHR ribbon](images/Ribbon.png)
+
+| Ribbon tab | What it holds |
+|-----|------------------|
+| **SPECTHR** | Load, save and edit the analysis settings; choose the data directories; export the results table and the plots |
+| **PREPROCESS** | Retrigger the R-tops (whole recording or per epoch), invert the ECG polarity, reload the raw recording |
+| **VIEW** | One button per panel: lit while the panel is open, greyed out when the recording lacks its channel; plus the saved **Layouts** |
+| **HELP** | Documentation, the releases page and the About box |
+
+Every ribbon command is also in the menu bar, with the same keyboard shortcut (shown in its tooltip). Commands that need a recording stay disabled until one is loaded.
+
+Below the ribbon the window is divided into two areas. On the left is a narrow **file tree** listing all datasets in your configured data folder. On the right is the main **analysis area**, organised into tabs (those that need a channel the recording lacks, Blood Pressure, Transfer, stay disabled):
 
 | Tab | What you do there |
 |-----|------------------|
@@ -272,7 +285,7 @@ All changes are saved automatically to the cache file when you leave the tab.
 <details>
 <summary>Tip</summary>
 
-Right-clicking a file gives you **Reload Raw**, **Invert ECG Polarity**, and **Retrigger ECG**.
+Right-clicking a file gives you **Reload raw**, **Invert ECG polarity** and **Retrigger R-tops** (whole recording or per epoch). The same commands are on the ribbon's **PREPROCESS** tab and in the **Data** menu.
 
 </details>
 
@@ -721,7 +734,7 @@ with h5py.File("P01.h5", "r") as f:
 
 All settings, the analysis parameters **and** the working directories, live in one `~/workspace.json` file, editable through the **Settings** menu.
 
-**Settings → Directory settings…** changes the three folder paths (data, cache, export).
+**Settings → Directories…** (the ribbon's **Directories** button) changes the three folder paths (data, cache, export).
 
 **Settings → Edit settings** is a tabbed dialog:
 

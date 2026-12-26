@@ -82,7 +82,9 @@ VIEW_LABELS: dict[str, str] = {
 }
 
 
-#: Icon of every dock (its tab, its View-menu entry and its ribbon button).
+#: Icon of every dock, on its View-menu entry and its ribbon button.  Not on
+#: the dock tabs: with a dozen tabs side by side the icons would push the
+#: names into ellipses, and the names matter more there.
 DOCK_ICONS: dict[str, Icon] = {
     DOCK_WORKSPACE:       Icon.WORKSPACE,
     DOCK_PREPROCESSING:   Icon.ECG,

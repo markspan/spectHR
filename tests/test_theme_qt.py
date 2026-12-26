@@ -75,6 +75,19 @@ cycle = [c["color"] for c in matplotlib.rcParams["axes.prop_cycle"]]
 assert cycle == list(CATEGORICAL), cycle
 assert matplotlib.rcParams["grid.color"] == SIGNALS.grid
 assert matplotlib.rcParams["axes.grid"] is False   # docks own the grid toggle
+
+# Tile titles become Alakazam-style chips; untitled axes are left alone.
+from matplotlib.colors import to_hex
+from matplotlib.figure import Figure
+from spectUI.theme.mpl_style import style_title_chip
+fig = Figure()
+titled, untitled = fig.add_subplot(121), fig.add_subplot(122)
+titled.set_title("epoch #1")
+style_title_chip(titled)
+style_title_chip(untitled)
+patch = titled.title.get_bbox_patch()
+assert patch is not None and to_hex(patch.get_facecolor()) == PALETTE.tile_title
+assert untitled.title.get_bbox_patch() is None
 print("THEME_OK")
 """
 

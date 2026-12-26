@@ -33,6 +33,7 @@ from PySide6.QtWidgets import (
 )
 
 from spectHR.session import AnalysisConfig, Session
+from spectUI.icons import Icon, load_icon
 from spectUI.plot_worker import DockScheduler
 
 
@@ -54,7 +55,7 @@ class ResultsTableWidget(QWidget):
         # newer edit supersedes it.
         self._scheduler = DockScheduler()
 
-        self._export_btn = QPushButton("Export…")
+        self._export_btn = QPushButton(load_icon(Icon.EXPORT_RESULTS), "Export…")
         self._export_btn.setToolTip("Write the table (CSV) and all per-epoch data (HDF5)")
         self._export_btn.clicked.connect(self.export)
         bar = QHBoxLayout()

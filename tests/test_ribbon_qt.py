@@ -115,8 +115,8 @@ layouts = [b for b in w._ribbon.findChildren(QToolButton) if b.text() == "Layout
 assert len(layouts) == 1 and layouts[0].menu() is not None
 assert layouts[0].menu().actions(), "layout menu is populated"
 
-# Docks carry their icon on the tab.
-assert not w._docks[DOCK_PSD].icon().isNull()
+# Dock toggles carry the dock's icon (ribbon button and View menu).
+assert not w._view_actions[DOCK_PSD].icon().isNull()
 print("RIBBON_OK")
 """
 
