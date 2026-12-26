@@ -16,6 +16,7 @@ from matplotlib.axes import Axes
 
 from spectHR.analysis._smoothing import smooth3
 from spectHR.analysis.psd import band_power_rectangular
+from spectUI.common.axis_format import use_compact_ticks
 from spectUI.theme import PALETTE, SIGNALS
 
 # Frequencies below this are excluded when auto-scaling y, so VLF drift power
@@ -49,7 +50,7 @@ def band_color(bands: dict, name: str, default: str = SIGNALS.unknown_band) -> s
     return spec.get("color", default) if isinstance(spec, dict) else default
 
 
-def _scale_ymax(
+def scale_ymax(
     freqs: np.ndarray,
     power: np.ndarray,
     bands: dict,
@@ -151,6 +152,11 @@ def draw_band_fills(
         )
 
 
+def method_label(result) -> str:
+    """Readable name of the PSD method behind *result* (``"Carspan"``)."""
+    return (getattr(result, "method", "") or "").replace("_", " ").strip().capitalize()
+
+
 def draw_psd_tile(
     ax: Axes, result, bands: dict, *, ci_alpha: float = 0.05, smooth: bool = False
 ) -> None:
@@ -207,17 +213,14 @@ def draw_psd_tile(
     )
     ax.plot(f, p, color=SIGNALS.trace, linewidth=1.0, alpha=0.85, zorder=3)
 
-    ymax = _scale_ymax(f, p, bands, ci_hi)
+    ymax = scale_ymax(f, p, bands, ci_hi)
     ax.set_ylim(0.0, max(ymax * 1.1, 1e-12))
     ax.set_ylabel(psd_unit or "power", fontsize=8)
     ax.set_xlabel("Frequency (Hz)", fontsize=8)
-    ax.legend(fontsize=6, loc="upper right", framealpha=0.6)
-
-    # PSD method name in the upper-left corner (V2's left-loc subtitle).
-    method_label = (result.method or "").replace("_", " ").strip().capitalize()
-    if method_label:
-        ax.text(0.02, 0.97, method_label, transform=ax.transAxes,
-                ha="left", va="top", fontsize=7, color=PALETTE.text_muted)
+    use_compact_ticks(ax.yaxis)                  # 150000 -> 150k
+    ax.legend(fontsize=6, loc="upper right", frameon=True, framealpha=0.85,
+              edgecolor="none", borderpad=0.3,
+              handlelength=1.2)
 
     # Drop the top / right spines (V2 styling).
     ax.spines["top"].set_visible(False)

@@ -17,6 +17,7 @@ from matplotlib.figure import Figure
 from spectHR.analysis._smoothing import smooth3 as _smooth3
 from spectHR.analysis.profile import compute_band_power_profile
 from spectHR.session import Session
+from spectUI.common.axis_format import use_compact_ticks
 from spectUI.common.spectral_plots import band_color, strip_per_hz
 from spectUI.widgets.grid.band_select import BandSelectorMixin
 from spectUI.widgets.grid.base import EpochGridView
@@ -71,11 +72,13 @@ class ProfilePlotWidget(BandSelectorMixin, EpochGridView):
         ax.set_xlabel("Time (s)", fontsize=8)
         ax.set_ylabel(strip_per_hz(result.unit) or "power", fontsize=8)
         ax.set_ylim(bottom=0.0)
+        use_compact_ticks(ax.yaxis)
         if t.size:                       # hug the data: no margins before/after
             ax.set_xlim(float(t[0]), float(t[-1]))
         ax.spines["top"].set_visible(False)
         ax.spines["right"].set_visible(False)
         ax.tick_params(labelsize=7)
         if drawn:
-            ax.legend(fontsize=6, loc="upper right", framealpha=0.6)
-        fig.tight_layout()
+            ax.legend(fontsize=6, loc="upper right", frameon=True, framealpha=0.85,
+              edgecolor="none", borderpad=0.3,
+                      handlelength=1.2, ncol=min(drawn, 4))

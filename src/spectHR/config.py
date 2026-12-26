@@ -347,7 +347,10 @@ def spectrogram_settings_from_workspace(
     Returned keys: ``window_s``, ``step_s``, ``show_respiration_overlay``,
     ``colormap``, ``adaptive_source``.
     """
-    default_colormap = "RdYlBu_r"
+    # Perceptually uniform and sequential, the right kind of map for power
+    # (low to high); RdYlBu_r (diverging) stays available in the editor and
+    # the CARSPAN preset.
+    default_colormap = "viridis"
     if workspace is None:
         return {
             "window_s": 30.0,

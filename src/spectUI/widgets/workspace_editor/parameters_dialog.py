@@ -78,11 +78,12 @@ _ENUM_CHOICES: dict[str, list[str]] = {
     ],
     "FrequencyAnalysis.carspan.signal": ["events", "ibi_amplitude"],
     "FrequencyAnalysis.plot_units": ["mMI²/Hz", "ms²/Hz"],
-    # Spectrogram tile colormap. Diverging and sequential maps that
-    # read well at the small tile sizes the Spectrogram dock uses.
+    # Spectrogram tile colormap. Perceptually uniform sequential maps first
+    # (the right kind for power, which runs low to high), then the diverging
+    # RdYlBu_r of the CARSPAN preset and other familiar maps.
     "Spectrogram.colormap": [
-        "RdYlBu_r",
         "viridis",
+        "RdYlBu_r",
         "magma",
         "inferno",
         "plasma",

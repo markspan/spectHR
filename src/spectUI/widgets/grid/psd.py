@@ -16,7 +16,7 @@ from matplotlib.figure import Figure
 from spectHR.analysis.psd import PsdMethod, PSDResult
 from spectHR.analysis.psd._engine import PSDEngine
 from spectHR.session import Session
-from spectUI.common.spectral_plots import draw_psd_tile
+from spectUI.common.spectral_plots import draw_psd_tile, method_label
 from spectUI.widgets.grid.base import EpochGridView
 
 
@@ -49,6 +49,7 @@ class PSDPlotWidget(EpochGridView):
         ax = fig.add_subplot(111)
         draw_psd_tile(ax, result, self._bands, ci_alpha=self._ci_alpha,
                       smooth=self._smooth)
-        ax.set_title(label, fontsize=9)
+        # The method rides in the title chip; inside the axes it sat on the curve.
+        method = method_label(result)
+        ax.set_title(f"{label} · {method}" if method else label, fontsize=9)
         ax.tick_params(labelsize=7)
-        fig.tight_layout()

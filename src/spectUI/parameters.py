@@ -135,7 +135,7 @@ _DEFAULT: dict = {
         "window (sec)":             30.0,
         "step (sec)":                5.0,
         "show_respiration_overlay": True,
-        "colormap":                 "RdYlBu_r",
+        "colormap":                 "viridis",
     },
     "TransferAnalysis": {
         "input_signal":             "bp_sys",

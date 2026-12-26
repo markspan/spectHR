@@ -57,6 +57,8 @@ from spectUI.theme.mpl_style import style_title_chip
 
 #: A tile never shrinks below this height (px) however short the dock is.
 _MIN_TILE_PX = 170
+#: Padding (inches) the constrained-layout engine keeps around a tile's axes.
+_TILE_PAD_IN = 2.0 / 72.0
 
 
 class EpochGridView(QWidget):
@@ -78,6 +80,10 @@ class EpochGridView(QWidget):
     Y_ZOOM = False
     #: True to offer a "Grid" checkbox (faint dotted background grid on tiles).
     SHOW_GRID_TOGGLE = False
+    #: Layout engine of each tile figure: ``"constrained"`` (re-solved on
+    #: every draw, so tiles stay tidy at any size) or ``None`` for a tile that
+    #: positions its own axes (the 3-D spectrogram).
+    TILE_LAYOUT: str | None = "constrained"
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -250,7 +256,15 @@ class EpochGridView(QWidget):
         tile.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         layout = QVBoxLayout(tile)
         layout.setContentsMargins(1, 1, 1, 1)
-        fig = Figure(figsize=(3.2, 2.4), facecolor=PALETTE.surface)
+        # Tiles are re-sized to the dock after rendering, so a layout solved
+        # once (tight_layout) would be frozen at the wrong size and collide.
+        # The constrained engine re-solves on every draw, and reserves room
+        # for colour bars, aligned labels and a figure-level footnote.
+        fig = Figure(figsize=(3.2, 2.4), facecolor=PALETTE.surface,
+                     layout=self.TILE_LAYOUT)
+        if self.TILE_LAYOUT == "constrained":
+            fig.get_layout_engine().set(w_pad=_TILE_PAD_IN, h_pad=_TILE_PAD_IN,
+                                        hspace=0.02, wspace=0.0)
         canvas = FigureCanvas(fig)
         layout.addWidget(canvas)
         if isinstance(result, _ComputeError):

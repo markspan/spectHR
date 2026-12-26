@@ -229,7 +229,9 @@ assert all(t.height() > 0 for t in psd._subplots)
 ax0 = canvases[0].figure.axes[0]
 assert not ax0.spines["top"].get_visible()
 assert not ax0.spines["right"].get_visible()
-assert any("carspan" in t.get_text().lower() for t in ax0.texts), "no method label"
+# The PSD method rides in the title chip (inside the axes it covered the curve).
+assert "carspan" in ax0.get_title().lower(), "no method label in the title"
+assert not any("carspan" in t.get_text().lower() for t in ax0.texts)
 # Y-axis is a spectral density (keeps /Hz); band-power legend is integrated.
 assert ax0.get_ylabel().endswith("/Hz"), ax0.get_ylabel()
 leg = ax0.get_legend()

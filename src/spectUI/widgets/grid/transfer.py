@@ -23,7 +23,8 @@ from spectHR.analysis.transfer import (
     modulus_unit,
 )
 from spectHR.session import Session
-from spectUI.common.spectral_plots import band_color, draw_band_fills
+from spectUI.common.axis_format import use_compact_ticks
+from spectUI.common.spectral_plots import band_color, draw_band_fills, scale_ymax
 from spectUI.theme import PALETTE, SIGNALS
 from spectUI.widgets.grid.band_select import BandSelectorMixin
 from spectUI.widgets.grid.base import EpochGridView
@@ -88,6 +89,9 @@ class TransferPlotWidget(_TransferBase):
     DOCK_NAME = "transfer"
     #: The modulus panel carries a linkable / zoomable magnitude y-axis.
     Y_ZOOM = True
+    #: Three stacked panels (gain, phase, coherence) plus title and footnote
+    #: need more height than a single-panel tile to stay legible.
+    TILE_HEIGHT_FACTOR = 1.6
 
     def _compute_epoch(self, events, scoped: Session):
         inp = self._input_series(scoped)
@@ -105,7 +109,7 @@ class TransferPlotWidget(_TransferBase):
         # V2 Bode triple: |H| (PSD-style under-curve band fills) / phase /
         # coherence, sharing the frequency x-axis.  The phase and coherence
         # panels carry vertical band shading; the phase axis reads in π.
-        gs = fig.add_gridspec(3, 1, hspace=0.12, height_ratios=[3, 2, 2])
+        gs = fig.add_gridspec(3, 1, height_ratios=[3, 2, 2])
         ax_m = fig.add_subplot(gs[0])
         ax_p = fig.add_subplot(gs[1], sharex=ax_m)
         ax_c = fig.add_subplot(gs[2], sharex=ax_m)
@@ -119,10 +123,19 @@ class TransferPlotWidget(_TransferBase):
         ax_m.plot(f, mod, color=SIGNALS.trace, linewidth=1.0, alpha=0.85, zorder=3)
         unit = modulus_unit(self._sig)
         ax_m.set_ylabel(f"|H| [{unit}]" if unit else "|H|", fontsize=7)
-        ax_m.set_ylim(bottom=0.0)
+        # Scale to the analysis bands (as the PSD does): an estimation spike
+        # near the frequency limit, outside every band, otherwise sets the
+        # axis and flattens the curve where it matters.
+        top = scale_ymax(f, mod, self._display_bands)
+        ax_m.set_ylim(0.0, top * 1.15 if top > 0 else None)
+        use_compact_ticks(ax_m.yaxis)
         sig_label = input_signal_label(self._sig)
-        ax_m.set_title(f"{label}\ninput: {sig_label}", fontsize=9)
-        ax_m.legend(fontsize=5, loc="upper right", framealpha=0.5)
+        # One line: a two-line title was pushed out of the top of the tile.
+        ax_m.set_title(f"{label} · input {sig_label}", fontsize=9)
+        # Beside the gain panel, not inside it: the band list would otherwise
+        # take the panel's height (the layout engine reserves the width).
+        ax_m.legend(fontsize=6, loc="upper left", bbox_to_anchor=(1.01, 1.0),
+                    frameon=False, borderaxespad=0.0, handlelength=1.2)
 
         # ---- phase: points gated by coherence, y-axis in π ---------------
         _shade_bands(ax_p, self._display_bands)
@@ -170,9 +183,10 @@ class TransferPlotWidget(_TransferBase):
             caveat = "Open-loop estimate, BP and HR are mutually coupled."
         else:
             caveat = "Open-loop estimate, respiration and HR are mutually coupled."
-        fig.text(0.5, 0.01, caveat,
-                 ha="center", va="bottom", fontsize=5, color=PALETTE.text_muted,
-                 style="italic")
+        fig.align_ylabels([ax_m, ax_p, ax_c])   # stacked panels: labels in one column
+        # A figure-level footnote: the layout engine reserves its own strip, so
+        # it never overprints the frequency ticks.
+        fig.supxlabel(caveat, fontsize=6, color=PALETTE.text_muted, style="italic")
 
 
 class TransferProfilePlotWidget(BandSelectorMixin, _TransferBase):
@@ -207,7 +221,7 @@ class TransferProfilePlotWidget(BandSelectorMixin, _TransferBase):
     def _render_tile(self, fig: Figure, label: str, result) -> None:
         # Two stacked panels sharing the time axis, like the Transfer Bode tile:
         # modulus over time on top, the matching phase over time below.
-        gs = fig.add_gridspec(2, 1, hspace=0.12, height_ratios=[3, 2])
+        gs = fig.add_gridspec(2, 1, height_ratios=[3, 2])
         ax_m = fig.add_subplot(gs[0])
         ax_p = fig.add_subplot(gs[1], sharex=ax_m)
 
@@ -231,11 +245,14 @@ class TransferProfilePlotWidget(BandSelectorMixin, _TransferBase):
         # ---- modulus panel ----
         unit = modulus_unit(self._sig)
         sig_label = input_signal_label(self._sig)
-        ax_m.set_title(f"{label}\ninput: {sig_label}", fontsize=9)
+        ax_m.set_title(f"{label} · input {sig_label}", fontsize=9)
         ax_m.set_ylabel(f"|H| [{unit}]" if unit else "|H|", fontsize=8)
         ax_m.set_ylim(bottom=0.0)
+        use_compact_ticks(ax_m.yaxis)
         if drawn:
-            ax_m.legend(fontsize=6, loc="upper right", framealpha=0.5)
+            ax_m.legend(fontsize=6, loc="upper right", frameon=True, framealpha=0.85,
+              edgecolor="none", borderpad=0.3,
+                        handlelength=1.2, ncol=min(drawn, 4))
 
         # ---- phase panel: wrapped, y-axis in pi (as the Bode tile) ----
         ax_p.axhline(0.0, color=SIGNALS.reference, lw=0.6, zorder=1)
@@ -254,4 +271,4 @@ class TransferProfilePlotWidget(BandSelectorMixin, _TransferBase):
         ts = result.timestamps
         if ts.size:                          # hug the data: no margins before/after
             ax_m.set_xlim(float(ts[0]), float(ts[-1]))  # ax_p shares this x-axis
-        fig.tight_layout()
+        fig.align_ylabels([ax_m, ax_p])
