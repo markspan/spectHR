@@ -1,6 +1,8 @@
 # Copyright (C) 2025 Mark Span <m.m.span@rug.nl>
 # SPDX-License-Identifier: GPL-3.0-or-later
 
+from spectUI.theme import SIGNALS
+
 
 class DraggableVLine:
     """
@@ -13,7 +15,7 @@ class DraggableVLine:
     mode = 'Drag'
     line = None
 
-    def __init__(self, ax, x_position, callback_drag=None, callback_remove=None, color='red'):
+    def __init__(self, ax, x_position, callback_drag=None, callback_remove=None, color=None):
         """
         Initializes DraggableVLine at a specified x position.
 
@@ -22,7 +24,9 @@ class DraggableVLine:
             x_position (float): The initial x-coordinate for the line.
             callback_drag (callable, optional): Called with (old_x, new_x) on release.
             callback_remove (callable, optional): Called with (old_x, new_x) when removed.
+            color (str, optional): Line colour; the theme's marker colour by default.
         """
+        color = color or SIGNALS.marker
         self.ax = ax
         y_top = self.ax.get_ylim()[1]
 
@@ -168,13 +172,14 @@ class LineHandler:
         self.callback_drag = callback_drag
         DraggableVLine.mode = 'Drag'
 
-    def add_line(self, x_position, color='red'):
+    def add_line(self, x_position, color=None):
         """
         Add a draggable vertical line at *x_position* on ``self.ax``.
 
         Args:
             x_position (float): The x-coordinate for the new line.
-            color (str): Matplotlib colour string for the line (default ``'red'``).
+            color (str, optional): Matplotlib colour for the line (default: the
+                theme's marker colour, ``SIGNALS.marker``).
         """
         self.draggable_lines.append(DraggableVLine(
             self.ax, x_position, self.callback_drag, self.callback_remove, color=color))

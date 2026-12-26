@@ -17,10 +17,9 @@ import numpy as np
 from spectHR.session import Samples, Session
 from spectHR.signal.decimation import decimate_minmax
 from spectUI.common import style_axis_clean
+from spectUI.theme import SIGNALS
 from spectUI.widgets.timeline.base import TimelineView
 from spectUI.widgets.timeline.model import TimelineModel
-
-_C_BP = "#1f3a93"   # dark blue, blood pressure
 
 
 @dataclass
@@ -77,7 +76,7 @@ class BPSeriesWidget(TimelineView):
         if t.size == 0:
             t, v = decimate_minmax(m.bp.times, m.bp.values)
 
-        ax.plot(t, v, color=_C_BP, linewidth=1.0, alpha=1.0, zorder=2)
+        ax.plot(t, v, color=SIGNALS.blood_pressure, linewidth=1.0, alpha=1.0, zorder=2)
         style_axis_clean(ax, show_y=True)
         self._set_time_axis(ax, x0, x1)
         ax.set_ylabel("Blood pressure (mmHg)")

@@ -39,10 +39,8 @@ from PySide6.QtWidgets import (
 
 from spectHR.analysis.derived_series import poincare_descriptors, poincare_points
 from spectHR.session import Session
+from spectUI.theme import PALETTE, SIGNALS, categorical
 
-# Qualitative palette cycled across epochs.
-_EPOCH_COLORS = ["#2980b9", "#c0392b", "#16a085", "#8e44ad",
-                 "#e67e22", "#2c3e50", "#27ae60", "#d35400"]
 _PICK_PX = 12.0          # click tolerance for the double-click jump (screen px)
 
 
@@ -57,7 +55,7 @@ class PoincareWidget(QWidget):
         self._session: Session | None = None
         self._config = None
 
-        self.fig = Figure(facecolor="white")
+        self.fig = Figure(facecolor=PALETTE.surface)
         self.ax = self.fig.add_subplot(111)
         self.canvas = FigureCanvas(self.fig)
         # Double-click → jump to prep.  Annotation add/drag/remove is owned by
@@ -167,7 +165,7 @@ class PoincareWidget(QWidget):
         if hrv is None:
             self._teardown_cursor()
             self.ax.text(0.5, 0.5, "No R-peaks", ha="center", va="center",
-                         transform=self.ax.transAxes, color="#999")
+                         transform=self.ax.transAxes, color=PALETTE.text_muted)
             self.ax.set_xticks([])
             self.ax.set_yticks([])
             return
@@ -199,7 +197,7 @@ class PoincareWidget(QWidget):
         hi = hi * 1.05 if hi > 0 else 1.0
         self.ax.set_xlim(0.0, hi)
         self.ax.set_ylim(0.0, hi)
-        self.ax.plot([0.0, hi], [0.0, hi], ":", color="#7f8c8d", linewidth=1, zorder=1)
+        self.ax.plot([0.0, hi], [0.0, hi], ":", color=SIGNALS.reference, linewidth=1, zorder=1)
         self.ax.set_aspect("equal", adjustable="box")
         self.ax.set_xlabel("IBIₙ (ms)")
         self.ax.set_ylabel("IBIₙ₊₁ (ms)")
@@ -277,4 +275,5 @@ class PoincareWidget(QWidget):
 
     @staticmethod
     def _color(i: int) -> str:
-        return _EPOCH_COLORS[i % len(_EPOCH_COLORS)]
+        """The qualitative theme colour of the *i*-th epoch."""
+        return categorical(i)

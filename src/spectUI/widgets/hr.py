@@ -27,11 +27,9 @@ import numpy as np
 from spectHR.analysis.derived_series import heart_rate_series
 from spectHR.session import Events, Session
 from spectUI.common import style_axis_clean
+from spectUI.theme import SIGNALS
 from spectUI.widgets.timeline.base import TimelineView
 from spectUI.widgets.timeline.model import TimelineModel
-
-_C_HR = "#c0392b"        # deep red, heart rate
-_C_INHALE = "#ADD8E6"    # light blue, inhalation shading (V2)
 
 
 @dataclass
@@ -118,11 +116,11 @@ class HRSeriesWidget(TimelineView):
         # HR rising during inhalation, falling during exhalation.
         for s, e in m.inhale:
             if e >= x0 and s <= x1:
-                ax.axvspan(max(s, x0), min(e, x1), color=_C_INHALE,
+                ax.axvspan(max(s, x0), min(e, x1), color=SIGNALS.inhalation,
                            alpha=0.25, zorder=0, linewidth=0)
 
         if t.size:
-            ax.plot(t, hr, color=_C_HR, linewidth=1.5, alpha=1.0, zorder=2)
+            ax.plot(t, hr, color=SIGNALS.heart_rate, linewidth=1.5, alpha=1.0, zorder=2)
 
         style_axis_clean(ax, show_y=True)   # HR amplitude is meaningful
         self._set_time_axis(ax, x0, x1)

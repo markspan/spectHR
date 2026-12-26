@@ -19,8 +19,6 @@ Every change mutates ``session.epochs`` in place and emits
 """
 from __future__ import annotations
 
-import matplotlib.cm as cm
-import numpy as np
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg as FigureCanvas
 from matplotlib.figure import Figure
 from matplotlib.patches import Rectangle
@@ -29,6 +27,7 @@ from PySide6.QtGui import QCursor
 from PySide6.QtWidgets import QInputDialog, QMenu, QVBoxLayout, QWidget
 
 from spectHR.session import Epoch, Session
+from spectUI.theme import PALETTE, SIGNALS, categorical
 
 _EDGE_PX = 8.0     # how near an edge counts as grabbing it (screen px)
 _MIN_SPAN = 0.5    # seconds, an epoch may not be dragged narrower than this
@@ -44,7 +43,7 @@ class EpochEditorWidget(QWidget):
         self._session: Session | None = None
         self._config = None
 
-        self.fig = Figure(facecolor="white")
+        self.fig = Figure(facecolor=PALETTE.surface)
         self.ax = self.fig.add_subplot(111)
         self.canvas = FigureCanvas(self.fig)
         self.canvas.mpl_connect("button_press_event", self._on_press)
@@ -121,17 +120,16 @@ class EpochEditorWidget(QWidget):
         self._rows = [name for name, _ in epochs]
         if not epochs:
             ax.text(0.5, 0.5, "No epochs", ha="center", va="center",
-                    transform=ax.transAxes, color="#999")
+                    transform=ax.transAxes, color=PALETTE.text_muted)
             ax.set_xticks([])
             ax.set_yticks([])
             return
 
-        colors = cm.tab20(np.linspace(0, 1, len(epochs)))
         for i, (name, ep) in enumerate(epochs):
             active = getattr(ep, "active", True)
             ax.add_patch(Rectangle(
                 (float(ep.start), i - 0.4), float(ep.end) - float(ep.start), 0.8,
-                facecolor=colors[i], edgecolor="black",
+                facecolor=categorical(i), edgecolor=SIGNALS.edge,
                 alpha=0.6 if active else 0.18, zorder=2,
             ))
             ax.text(float(ep.start), i, f" {float(ep.start):.0f}", va="center",

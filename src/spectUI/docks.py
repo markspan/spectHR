@@ -22,7 +22,7 @@ from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
 
 from spectHR.session import Session
 from spectUI.coordinator import DataChange
-
+from spectUI.theme import PALETTE
 
 # ---------------------------------------------------------------------------
 # Dock object-name constants
@@ -141,7 +141,7 @@ class Placeholder(QWidget):
         super().__init__(parent)
         lbl = QLabel(name)
         lbl.setAlignment(Qt.AlignCenter)
-        lbl.setStyleSheet("color:#bbb; font-size:16pt;")
+        lbl.setStyleSheet(f"color:{PALETTE.placeholder}; font-size:16pt;")
         layout = QVBoxLayout(self)
         layout.addWidget(lbl)
-        self.setStyleSheet("background:#f8f8f8;")
+        self.setStyleSheet(f"background:{PALETTE.window};")

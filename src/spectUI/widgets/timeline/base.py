@@ -46,11 +46,12 @@ from spectUI.common import (
     style_axis_clean,
     swap_canvas,
 )
+from spectUI.theme import PALETTE, SIGNALS
 from spectUI.widgets.timeline.model import TimelineModel
 
-# Palette shared across timeline docks.
-_C_OVERVIEW = "#2980b9"   # blue, overview trace and zoom rectangle
-_C_EPOCH = "#16a085"      # teal, epoch arrows
+# Colours shared across timeline docks (from the theme).
+_C_OVERVIEW = SIGNALS.overview
+_C_EPOCH = SIGNALS.epoch_marker
 
 # Debounce (ms) coalescing rapid window changes into one repaint.
 _REDRAW_DEBOUNCE_MS = 160
@@ -252,7 +253,7 @@ class TimelineView(QWidget):
 
     def _build_figure(self) -> None:
         """Create a fresh main-over-overview figure."""
-        self.fig = Figure(facecolor="white")
+        self.fig = Figure(facecolor=PALETTE.surface)
         gs = self.fig.add_gridspec(
             2, 1, height_ratios=list(self.MAIN_OVERVIEW_RATIO), hspace=0.12,
             left=0.03, right=0.97, top=0.93, bottom=0.07,
@@ -349,7 +350,7 @@ class TimelineView(QWidget):
                 0.5 * (a + b), y, str(name),
                 ha="center", va="center", fontsize=8, color=_C_EPOCH,
                 transform=xform, clip_on=False, zorder=5,
-                bbox=dict(boxstyle="round,pad=0.2", facecolor="white",
+                bbox=dict(boxstyle="round,pad=0.2", facecolor=SIGNALS.annotation_bg,
                           edgecolor="none", alpha=0.85),
             )
 

@@ -16,6 +16,7 @@ from matplotlib.axes import Axes
 
 from spectHR.analysis._smoothing import smooth3
 from spectHR.analysis.psd import band_power_rectangular
+from spectUI.theme import PALETTE, SIGNALS
 
 # Frequencies below this are excluded when auto-scaling y, so VLF drift power
 # does not dominate the axis (V2 ``Y_SCALE_F_MIN``).
@@ -42,7 +43,7 @@ def strip_per_hz(unit: str) -> str:
     return u
 
 
-def band_color(bands: dict, name: str, default: str = "#7f8c8d") -> str:
+def band_color(bands: dict, name: str, default: str = SIGNALS.unknown_band) -> str:
     """Colour configured for *name* in the band table."""
     spec = bands.get(name) if isinstance(bands, dict) else None
     return spec.get("color", default) if isinstance(spec, dict) else default
@@ -143,7 +144,7 @@ def draw_band_fills(
             label = f"{name}: {bp:.1f} {unit}".strip()
         ax.fill_between(
             f_band, 0.0, p_band,
-            color=spec.get("color", "gray"),
+            color=spec.get("color", SIGNALS.unknown_band),
             alpha=float(spec.get("alpha", 0.30)),
             label=label,
             zorder=0 if name == "FullRange" else 4,
@@ -167,7 +168,7 @@ def draw_psd_tile(
     """
     if result is None or result.freqs.size == 0:
         ax.text(0.5, 0.5, "Insufficient data", ha="center", va="center",
-                transform=ax.transAxes, color="gray")
+                transform=ax.transAxes, color=PALETTE.text_muted)
         ax.set_xticks([])
         ax.set_yticks([])
         return
@@ -187,9 +188,9 @@ def draw_psd_tile(
     if ci_lo is not None and ci_hi is not None:
         ci_pct = int(round((1.0 - ci_alpha) * 100))
         ax.fill_between(f, ci_lo, ci_hi,
-                        color="gray", alpha=0.20, zorder=1, label=f"{ci_pct} % CI")
+                        color=SIGNALS.reference, alpha=0.20, zorder=1, label=f"{ci_pct} % CI")
         for ci_line in (ci_lo, ci_hi):
-            ax.plot(f, ci_line, color="gray", lw=0.7, ls="--", alpha=0.55, zorder=2)
+            ax.plot(f, ci_line, color=SIGNALS.reference, lw=0.7, ls="--", alpha=0.55, zorder=2)
 
     # The curve is a spectral *density*: its y-axis carries the full PSD unit
     # (e.g. "mMI²/Hz").  Band power is that density integrated over a band, so
@@ -204,7 +205,7 @@ def draw_psd_tile(
         ax, f, p, bands, unit=band_unit,
         value_fmt=lambda n: f"{values[n]:.1f} {band_unit}".strip(),
     )
-    ax.plot(f, p, "k", linewidth=1.0, alpha=0.85, zorder=3)
+    ax.plot(f, p, color=SIGNALS.trace, linewidth=1.0, alpha=0.85, zorder=3)
 
     ymax = _scale_ymax(f, p, bands, ci_hi)
     ax.set_ylim(0.0, max(ymax * 1.1, 1e-12))
@@ -216,7 +217,7 @@ def draw_psd_tile(
     method_label = (result.method or "").replace("_", " ").strip().capitalize()
     if method_label:
         ax.text(0.02, 0.97, method_label, transform=ax.transAxes,
-                ha="left", va="top", fontsize=7, color="dimgray")
+                ha="left", va="top", fontsize=7, color=PALETTE.text_muted)
 
     # Drop the top / right spines (V2 styling).
     ax.spines["top"].set_visible(False)

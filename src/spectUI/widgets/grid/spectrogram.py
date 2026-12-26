@@ -21,6 +21,7 @@ from mpl_toolkits.mplot3d import Axes3D  # noqa: F401
 
 from spectHR.analysis.spectrogram import fetch_spectrogram
 from spectHR.session import Session
+from spectUI.theme import PALETTE, SIGNALS
 from spectUI.widgets._spectrogram_compute import (
     MAX_SURFACE_BINS,
     downsample_for_surface,
@@ -28,8 +29,6 @@ from spectUI.widgets._spectrogram_compute import (
     normalise_grid,
 )
 from spectUI.widgets.grid.base import EpochGridView
-
-_C_RESP = "#1a9850"   # breathing-frequency overlay (green)
 
 
 class _SpectrogramBase(EpochGridView):
@@ -61,7 +60,7 @@ class SpectrogramPlotWidget(_SpectrogramBase):
         if result.error or result.power_grid.size == 0:
             ax.text(0.5, 0.5, f"{label}\n{result.error or 'no data'}",
                     ha="center", va="center", transform=ax.transAxes,
-                    fontsize=8, color="#999")
+                    fontsize=8, color=PALETTE.text_muted)
             ax.set_xticks([])
             ax.set_yticks([])
             return
@@ -75,7 +74,7 @@ class SpectrogramPlotWidget(_SpectrogramBase):
         if self._ss.get("show_respiration_overlay", True) and result.resp_freqs is not None:
             rf = np.asarray(result.resp_freqs).ravel()
             if rf.size == t.size and np.any(np.isfinite(rf)):
-                ax.plot(t, rf, color=_C_RESP, ls="--", lw=1.3, alpha=0.85,
+                ax.plot(t, rf, color=SIGNALS.respiration, ls="--", lw=1.3, alpha=0.85,
                         label="breath. freq.")
                 ax.legend(fontsize=6, loc="upper right", framealpha=0.6)
 
@@ -103,7 +102,7 @@ class Spectrogram3DPlotWidget(_SpectrogramBase):
         if result.error or result.power_grid.size == 0:
             ax.text2D(0.5, 0.5, f"{label}\n{result.error or 'no data'}",
                       ha="center", va="center", transform=ax.transAxes,
-                      fontsize=8, color="#999")
+                      fontsize=8, color=PALETTE.text_muted)
             return
 
         # Normalise to [0, 1] per epoch, then downsample so the surface stays
@@ -135,6 +134,6 @@ class Spectrogram3DPlotWidget(_SpectrogramBase):
             if rf_ds.size == ds_t.size and np.any(np.isfinite(rf_ds)):
                 rf_clean = np.where(np.isfinite(rf_ds), rf_ds, 0.0)
                 ax.plot(ds_t, rf_clean, np.zeros_like(rf_clean),
-                        color=_C_RESP, ls="--", lw=1.5, alpha=0.8,
+                        color=SIGNALS.respiration, ls="--", lw=1.5, alpha=0.8,
                         label="breath. freq.")
                 ax.legend(fontsize=6, loc="upper right")

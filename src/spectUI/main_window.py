@@ -71,6 +71,8 @@ from spectUI.perspectives import (
 from spectUI.plot_worker import DockScheduler
 from spectUI.session_loader import SessionLoader, session_summary
 from spectUI.settings import AppSettings
+from spectUI.theme import apply_theme
+from spectUI.theme.qt_style import style_dock_manager
 from spectUI.widgets.log_widget import LogWidget
 from spectUI.widgets.timeline.base import TimelineView
 from spectUI.widgets.workspace_editor import DirectorySelectorDialog, ParametersEditorDialog
@@ -90,9 +92,13 @@ class MainWindow(QMainWindow):
 
         CDockManager.setConfigFlag(CDockManager.OpaqueSplitterResize,  True)
         CDockManager.setConfigFlag(CDockManager.XmlCompressionEnabled, False)
+        # Highlight the tab of the dock holding keyboard focus (styled in the
+        # theme's dock stylesheet), so the active dock is obvious.
+        CDockManager.setConfigFlag(CDockManager.FocusHighlighting,     True)
         CDockManager.setAutoHideConfigFlags(CDockManager.DefaultAutoHideConfig)
 
         self._dock_manager    = CDockManager(self)
+        style_dock_manager(self._dock_manager)
         self._scheduler       = DockScheduler()
         self._coordinator     = DataCoordinator(self)
         self._settings        = AppSettings()
@@ -615,6 +621,7 @@ def main() -> None:
     app = QApplication.instance() or QApplication(sys.argv)
     app.setApplicationName("spectHR")
     app.setOrganizationName("spectHR")
+    apply_theme(app)   # before any widget exists, so all share the final style
     window = MainWindow()
     window.show()
     sys.exit(app.exec())

@@ -35,17 +35,10 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-# ---------------------------------------------------------------------------
-# Level → display colour
-# ---------------------------------------------------------------------------
+from spectUI.theme import PALETTE, log_level_colours
 
-_COLOURS: dict[int, str] = {
-    logging.DEBUG:    "#888888",
-    logging.INFO:     "#111111",
-    logging.WARNING:  "#c07000",
-    logging.ERROR:    "#cc0000",
-    logging.CRITICAL: "#880000",
-}
+#: Level → display colour, from the theme.
+_COLOURS = log_level_colours()
 
 
 # ---------------------------------------------------------------------------
@@ -141,7 +134,7 @@ class LogWidget(QWidget):
     # ------------------------------------------------------------------
 
     def _append(self, message: str, levelno: int) -> None:
-        colour = _COLOURS.get(levelno, "#111111")
+        colour = _COLOURS.get(levelno, PALETTE.text)
         bold   = levelno >= logging.CRITICAL
         style  = f"color:{colour};" + ("font-weight:bold;" if bold else "")
         # HTML-escape first, then restore newlines as <br> so multi-line

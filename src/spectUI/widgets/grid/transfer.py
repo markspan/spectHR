@@ -24,6 +24,7 @@ from spectHR.analysis.transfer import (
 )
 from spectHR.session import Session
 from spectUI.common.spectral_plots import band_color, draw_band_fills
+from spectUI.theme import PALETTE, SIGNALS
 from spectUI.widgets.grid.band_select import BandSelectorMixin
 from spectUI.widgets.grid.base import EpochGridView
 
@@ -36,7 +37,7 @@ def _shade_bands(ax, bands: dict) -> None:
         lo, hi = float(spec["low"]), float(spec["high"])
         if hi <= lo:
             continue
-        ax.axvspan(lo, hi, color=spec.get("color", "gray"),
+        ax.axvspan(lo, hi, color=spec.get("color", SIGNALS.unknown_band),
                    alpha=float(spec.get("alpha", 0.18)), zorder=0)
 
 
@@ -115,7 +116,7 @@ class TransferPlotWidget(_TransferBase):
         # ---- modulus: black line + under-curve band fills ----------------
         mod = _smooth3(result.modulus) if self._smooth_display else result.modulus
         draw_band_fills(ax_m, f, mod, self._display_bands)
-        ax_m.plot(f, mod, "k", linewidth=1.0, alpha=0.85, zorder=3)
+        ax_m.plot(f, mod, color=SIGNALS.trace, linewidth=1.0, alpha=0.85, zorder=3)
         unit = modulus_unit(self._sig)
         ax_m.set_ylabel(f"|H| [{unit}]" if unit else "|H|", fontsize=7)
         ax_m.set_ylim(bottom=0.0)
@@ -129,13 +130,13 @@ class TransferPlotWidget(_TransferBase):
         phase = result.phase_wrapped if wrapped else result.phase_unwrapped
         coh = np.asarray(result.coherence)
         coherent = coh >= min_coh
-        ax_p.plot(f[coherent], phase[coherent], ".", color="black",
+        ax_p.plot(f[coherent], phase[coherent], ".", color=SIGNALS.trace,
                   markersize=3, zorder=3)
         mask_alpha = float(self._ts.get("coherence_mask_alpha", 0.2))
         if mask_alpha > 0.0 and (~coherent).any():
-            ax_p.plot(f[~coherent], phase[~coherent], ".", color="black",
+            ax_p.plot(f[~coherent], phase[~coherent], ".", color=SIGNALS.trace,
                       markersize=3, alpha=mask_alpha, zorder=2)
-        ax_p.axhline(0.0, color="dimgray", lw=0.6, zorder=1)
+        ax_p.axhline(0.0, color=SIGNALS.reference, lw=0.6, zorder=1)
         if wrapped:
             ax_p.set_ylim(-np.pi - 0.2, np.pi + 0.2)
             ax_p.set_yticks([-np.pi, -np.pi / 2, 0.0, np.pi / 2, np.pi])
@@ -145,9 +146,9 @@ class TransferPlotWidget(_TransferBase):
 
         # ---- coherence: line + threshold + band shading ------------------
         _shade_bands(ax_c, self._display_bands)
-        ax_c.plot(f, coh, color="black", linewidth=1.0, zorder=3)
+        ax_c.plot(f, coh, color=SIGNALS.trace, linewidth=1.0, zorder=3)
         if self._ts.get("show_coherence_threshold", True):
-            ax_c.axhline(min_coh, ls="--", color="red", linewidth=1.0,
+            ax_c.axhline(min_coh, ls="--", color=SIGNALS.threshold, linewidth=1.0,
                          alpha=0.7, zorder=2)
         ax_c.set_ylim(0.0, 1.05)
         ax_c.set_yticks([0.0, 0.5, 1.0])
@@ -170,7 +171,7 @@ class TransferPlotWidget(_TransferBase):
         else:
             caveat = "Open-loop estimate, respiration and HR are mutually coupled."
         fig.text(0.5, 0.01, caveat,
-                 ha="center", va="bottom", fontsize=5, color="#888888",
+                 ha="center", va="bottom", fontsize=5, color=PALETTE.text_muted,
                  style="italic")
 
 
@@ -237,7 +238,7 @@ class TransferProfilePlotWidget(BandSelectorMixin, _TransferBase):
             ax_m.legend(fontsize=6, loc="upper right", framealpha=0.5)
 
         # ---- phase panel: wrapped, y-axis in pi (as the Bode tile) ----
-        ax_p.axhline(0.0, color="dimgray", lw=0.6, zorder=1)
+        ax_p.axhline(0.0, color=SIGNALS.reference, lw=0.6, zorder=1)
         ax_p.set_ylim(-np.pi - 0.2, np.pi + 0.2)
         ax_p.set_yticks([-np.pi, -np.pi / 2, 0.0, np.pi / 2, np.pi])
         ax_p.set_yticklabels(

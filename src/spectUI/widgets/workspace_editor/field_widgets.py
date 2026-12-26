@@ -27,6 +27,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from spectUI.theme import PALETTE, contrast_text
+
 
 def _titlecase(s: str) -> str:
     """Capitalise the first letter of each word, leaving the rest untouched.
@@ -89,17 +91,15 @@ class _ColorButton(QPushButton):
         qc = QColor(self._color) if self._color else QColor()
         self.setText(self._color)
         if qc.isValid():
-            # Pick a foreground colour with enough contrast so the colour
-            # name stays readable on top of the swatch. Standard ITU-R
-            # BT.601 luma; the 128 threshold is the usual midpoint.
+            # A foreground with enough contrast that the colour name stays
+            # readable on top of the swatch (see theme.contrast_text).
             r, g, b, _ = qc.getRgb()
-            luma = 0.299 * r + 0.587 * g + 0.114 * b
-            fg = "black" if luma > 128 else "white"
+            fg = contrast_text(r, g, b)
             self.setStyleSheet(
                 "QPushButton {"
                 f" background-color: {self._color};"
                 f" color: {fg};"
-                " border: 1px solid #888;"
+                f" border: 1px solid {PALETTE.border_strong};"
                 " padding: 4px;"
                 "}"
             )
@@ -110,7 +110,7 @@ class _ColorButton(QPushButton):
 
     def _pick(self) -> None:
         """Open ``QColorDialog`` and store whatever the user picks."""
-        seed = QColor(self._color) if QColor(self._color).isValid() else QColor("white")
+        seed = QColor(self._color) if QColor(self._color).isValid() else QColor(PALETTE.surface)
         chosen = QColorDialog.getColor(seed, self, "Pick a band colour")
         if chosen.isValid():
             # ``name()`` returns ``#rrggbb`` - universally accepted by

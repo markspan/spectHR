@@ -35,29 +35,18 @@ from spectHR.session import Session
 from spectHR.signal.decimation import decimate_minmax
 from spectUI.common import style_axis_clean
 from spectUI.plot_worker import DockScheduler
+from spectUI.theme import SIGNALS
 from spectUI.widgets.prep.model import PrepModel
 from spectUI.widgets.timeline.base import TimelineView
 from spectUI.widgets.timeline.state import YAxisState
 
-# ─────────────────────────────────────────────────────────────────────────────
-# Palette
-# ─────────────────────────────────────────────────────────────────────────────
-
-_C_ECG = "#c0392b"        # deep red, clinical ECG convention
-_C_RESP = "#27ae60"       # green, respiration
-_C_INH = "#d6eaf8"        # pale blue, inhalation shading
-_C_IBI = "#2c3e50"        # near-black, IBI arrows/labels
-
-# Normal beats stay quiet; abnormal beats escalate in salience.
-_RTOP_COLORS: dict[str, str] = {
-    "N": "#7f8c8d",     # grey, normal
-    "L": "#2980b9",     # blue, long
-    "S": "#8e44ad",     # purple, short
-    "TL": "#e67e22",    # orange, too long
-    "SL": "#16a085",    # teal, short-then-long
-    "SNS": "#27ae60",   # green, short-normal-short
-    "T": "#bdc3c7",     # light grey, degenerate
-}
+# Colours come from the theme (spectUI.theme); the R-peak classification
+# colours are SIGNALS.rr_class (normal quiet, abnormal escalating in salience).
+_C_ECG = SIGNALS.ecg
+_C_RESP = SIGNALS.respiration
+_C_INH = SIGNALS.inhalation
+_C_IBI = SIGNALS.ibi
+_RTOP_COLORS = SIGNALS.rr_class
 
 # Max R-peaks to draw before the marker layer is skipped (keeps drags smooth).
 _MAX_VISIBLE_RTOPS = 100
@@ -303,7 +292,7 @@ class PrepPlotWidget(TimelineView):
                 0.5 * (t0 + t1), _Y_IBI, f"{1000.0 * ibi_val:.0f}",
                 ha="center", va="center", fontsize=6, color=_C_IBI,
                 transform=xform, clip_on=False, zorder=10,
-                bbox=dict(facecolor="white", edgecolor="none", alpha=1.0, pad=1.2),
+                bbox=dict(facecolor=SIGNALS.annotation_bg, edgecolor="none", alpha=1.0, pad=1.2),
             )
 
     # ------------------------------------------------------------------

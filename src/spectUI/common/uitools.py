@@ -43,6 +43,7 @@ from PySide6.QtWidgets import (
 # in ``spectHR.signal.decimation`` and is re-exported here (and via
 # ``spectUI.common``) so the plot widgets' imports keep working unchanged.
 from spectHR.signal.decimation import decimate_minmax  # noqa: E402,F401
+from spectUI.theme import SIGNALS
 
 # ---------------------------------------------------------------------------
 # Post-export dialog
@@ -86,7 +87,7 @@ class OverviewWindow:
             (x_min, y0),
             x_max - x_min,
             y1 - y0,
-            color="blue",
+            color=SIGNALS.overview,
             alpha=0.2,
             animated=False,
         )

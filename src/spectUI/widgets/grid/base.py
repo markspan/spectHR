@@ -51,6 +51,7 @@ from spectUI.common import (
     wire_y_zoom_shortcuts,
 )
 from spectUI.plot_worker import DockScheduler
+from spectUI.theme import PALETTE, SIGNALS
 
 #: A tile never shrinks below this height (px) however short the dock is.
 _MIN_TILE_PX = 170
@@ -119,7 +120,7 @@ class EpochGridView(QWidget):
         self._scroll: QScrollArea | None = None
         self._columns = 1
         self._status = QLabel("")
-        self._status.setStyleSheet("color:#999; padding:8px;")
+        self._status.setStyleSheet(f"color:{PALETTE.text_muted}; padding:8px;")
         self._outer.addWidget(self._status)
 
         self._subplots: list[QWidget] = []
@@ -242,19 +243,19 @@ class EpochGridView(QWidget):
         tile.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         layout = QVBoxLayout(tile)
         layout.setContentsMargins(0, 0, 0, 0)
-        fig = Figure(figsize=(3.2, 2.4), facecolor="white")
+        fig = Figure(figsize=(3.2, 2.4), facecolor=PALETTE.surface)
         canvas = FigureCanvas(fig)
         layout.addWidget(canvas)
         if isinstance(result, _ComputeError):
             ax = fig.add_subplot(111)
             ax.text(0.5, 0.5, f"{label}\n{result.message}", ha="center",
-                    va="center", transform=ax.transAxes, fontsize=8, color="#c0392b")
+                    va="center", transform=ax.transAxes, fontsize=8, color=PALETTE.danger)
             ax.set_xticks([])
             ax.set_yticks([])
         elif result is None:
             ax = fig.add_subplot(111)
             ax.text(0.5, 0.5, f"{label}\n(insufficient data)", ha="center",
-                    va="center", transform=ax.transAxes, fontsize=8, color="#999")
+                    va="center", transform=ax.transAxes, fontsize=8, color=PALETTE.text_muted)
             ax.set_xticks([])
             ax.set_yticks([])
         else:
@@ -315,7 +316,7 @@ class EpochGridView(QWidget):
                 ax.set_axisbelow(True)        # grid sits behind the data
                 if self._grid_on:
                     ax.grid(True, which="major", linestyle=":",
-                            linewidth=0.6, color="#9aa0a6", alpha=0.6)
+                            linewidth=0.6, color=SIGNALS.grid, alpha=0.6)
                 else:
                     ax.grid(False)            # style kwargs here would force it on
             canvas.draw_idle()
