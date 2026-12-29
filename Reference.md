@@ -2,7 +2,7 @@
 
 **M. M. Span** — University of Groningen
 
-> Draft manuscript vis. software-validation format of
+> Draft manuscript vis.
 > Djindot et al. (2026, arXiv:2608.24241). Validation numbers are
 > placeholders to be filled from executed benchmarks.
 
