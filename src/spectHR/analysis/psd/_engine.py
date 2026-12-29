@@ -34,15 +34,15 @@ from spectHR.analysis.ibi_helpers import (
     mean_ibi_ms_arithmetic,
     mmi2_factor,
 )
+from spectHR.analysis.psd._autoregressive import (
+    compute_autoregressive_psd as _compute_autoregressive_psd,
+)
 from spectHR.analysis.psd._carspan import (
     CarspanOptions,
     carspan_strict_options,
 )
 from spectHR.analysis.psd._carspan import (
     compute_carspan_psd as _compute_carspan_psd,
-)
-from spectHR.analysis.psd._autoregressive import (
-    compute_autoregressive_psd as _compute_autoregressive_psd,
 )
 from spectHR.analysis.psd._config import (
     BandSpec,
