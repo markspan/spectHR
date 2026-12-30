@@ -29,18 +29,15 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import TYPE_CHECKING
 
 import numpy as np
 
-from spectHR.dataset.loaders._epochs import build_epochs
+from spectHR.dataset.loaders._shared import build_epochs, channel_key
 from spectHR.dataset.loaders.registry import register_loader
 from spectHR.logger import logger
+from spectHR.session import Events, Samples, Session
 
-if TYPE_CHECKING:
-    from spectHR.session import Session
-
-__all__ = ["channel_key", "load_acq", "role_of"]
+__all__ = ["load_acq", "role_of"]
 
 _PRESSURE_UNITS = ("mmhg",)
 
@@ -61,23 +58,14 @@ def role_of(name: str, units: str) -> str | None:
     return canonical
 
 
-def channel_key(name: str, taken: set[str]) -> str:
-    """The channel's own session key: its name, lower case, words joined by ``_``."""
-    key = re.sub(r"\W+", "_", name.lower()).strip("_") or "channel"
-    while key in taken:
-        key += "_"
-    return key
-
-
 @register_loader(".acq", label="BIOPAC AcqKnowledge")
-def load_acq(path: str | Path, **_kwargs) -> "Session":
+def load_acq(path: str | Path, **_kwargs) -> Session:
     """A session from an AcqKnowledge file: its channels and event markers."""
     try:
         import bioread
     except ImportError as exc:   # a broken installation, not a bad file
         raise ImportError("Reading .acq files needs the 'bioread' package "
                           "(pip install bioread)") from exc
-    from spectHR.session import Events, Samples, Session
 
     path = Path(path)
     data = bioread.read_file(str(path))

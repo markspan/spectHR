@@ -145,9 +145,6 @@ class MetricsTableModel(QAbstractTableModel):
             return []
         return [i for i, line in enumerate(self._lines) if line.is_section]
 
-    def epoch_labels(self) -> list[str]:
-        return [] if self._table is None else [str(v) for v in self._table.labels]
-
     # ------------------------------------------------------------------
     # Qt model interface
     # ------------------------------------------------------------------

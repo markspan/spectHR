@@ -118,7 +118,7 @@ assert m.resp is not None and m.resp.name == "RSP-[ABCD1234]"
 assert m.rtop_ctrl is not None
 # Classification thresholds come from the workspace (defaults here).
 assert m.cardio.window_length == 20 and m.cardio.n_std == 3.0
-assert m.rtop_ctrl._classify_params == {
+assert m.cardio.classify_kwargs == {
     "window_length": 20, "n_std": 3.0, "max_ibi_sec": 2.5}
 assert m.extent is not None                            # so goto/end work
 assert len(w.ax_main.lines) >= 1                        # ECG actually drawn

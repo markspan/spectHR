@@ -71,7 +71,7 @@ class PrepModel(TimelineModel):
         ecg_display = filter_ecg(ecg, cardio) if cardio.display_filtered else ecg
         resp = resolve_resp(session)
         rtop_ctrl = (
-            RTopController(session, classify_params=cardio.classify_kwargs)
+            RTopController(session)
             if session.events.get("hrv") is not None
             else None
         )

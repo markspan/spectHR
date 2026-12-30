@@ -22,16 +22,14 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import TYPE_CHECKING
 
 import numpy as np
 
-from spectHR.dataset.loaders._epochs import build_epochs
+from spectHR.dataset.loaders._shared import build_epochs
+from spectHR.dataset.loaders.polar_csv import load_polar_raw_csv
 from spectHR.dataset.loaders.registry import register_loader
 from spectHR.logger import logger
-
-if TYPE_CHECKING:
-    from spectHR.session import Session
+from spectHR.session import Events, Session
 
 __all__ = ["load_rr_text", "load_text", "read_rr_intervals"]
 
@@ -75,10 +73,9 @@ def read_rr_intervals(path: str | Path) -> np.ndarray:
     return rr
 
 
-def load_rr_text(path: str | Path, **_kwargs) -> "Session":
+def load_rr_text(path: str | Path, **_kwargs) -> Session:
     """A session whose beats are the running sum of the intervals in *path*."""
     from spectHR.config import CardioParams
-    from spectHR.session import Events, Session
 
     path = Path(path)
     rr = read_rr_intervals(path)
@@ -91,9 +88,8 @@ def load_rr_text(path: str | Path, **_kwargs) -> "Session":
 
 
 @register_loader(".txt", label="Text (RR intervals or Polar ECG)")
-def load_text(path: str | Path, **kwargs) -> "Session":
+def load_text(path: str | Path, **kwargs) -> Session:
     """A ``.txt`` recording: Polar's raw ECG export, or an RR-interval list."""
-    from spectHR.dataset.loaders.polar_csv import load_polar_raw_csv
 
     path = Path(path)
     if _is_polar_ecg(path):

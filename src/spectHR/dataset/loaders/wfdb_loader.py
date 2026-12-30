@@ -31,19 +31,15 @@ for a calibrated one).
 """
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING
 
 import numpy as np
 
-from spectHR.dataset.loaders._epochs import build_epochs
+from spectHR.dataset.loaders._shared import build_epochs, channel_key
 from spectHR.dataset.loaders.registry import register_loader
 from spectHR.logger import logger
-
-if TYPE_CHECKING:
-    from spectHR.session import Session
+from spectHR.session import Events, Samples, Session
 
 __all__ = ["WfdbHeader", "WfdbSignal", "load_wfdb", "read_annotations", "read_header",
            "read_signals"]
@@ -198,14 +194,6 @@ def read_annotations(path: str | Path) -> tuple[np.ndarray, np.ndarray]:
     return np.asarray(samples, dtype=np.int64), np.asarray(symbols, dtype=object)
 
 
-def _channel_key(description: str, taken: set[str]) -> str:
-    """The channel's own session key: its description, lower case."""
-    key = re.sub(r"\W+", "_", description.strip().lower()).strip("_") or "signal"
-    while key in taken:
-        key += "_"
-    return key
-
-
 def _role_of(description: str) -> str | None:
     """The role a signal serves automatically: ``ecg``, ``resp`` or none."""
     upper = description.strip().upper()
@@ -217,10 +205,9 @@ def _role_of(description: str) -> str | None:
 
 
 @register_loader(".hea", label="WFDB (PhysioNet)")
-def load_wfdb(path: str | Path, **_kwargs) -> "Session":
+def load_wfdb(path: str | Path, **_kwargs) -> Session:
     """A session from a WFDB record: its signals, and its beats when annotated."""
     from spectHR.config import CardioParams
-    from spectHR.session import Events, Samples, Session
 
     path = Path(path)
     header = read_header(path)
@@ -229,7 +216,7 @@ def load_wfdb(path: str | Path, **_kwargs) -> "Session":
     times = np.arange(n, dtype=float) / header.fs
     samples: dict[str, Samples] = {}
     for i, sig in enumerate(header.signals):
-        key = _channel_key(sig.description, set(samples))
+        key = channel_key(sig.description, samples, fallback="signal")
         samples[key] = Samples(times=times, values=values[i][:n], name=key)
         role = _role_of(sig.description)
         if role and role not in samples:      # the role key aliases the first match

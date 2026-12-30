@@ -42,7 +42,6 @@ class SignalSelectionDialog(QDialog):
                  parent=None, *, note: str = "") -> None:
         super().__init__(parent)
         self.setWindowTitle(f"Signals: {title}")
-        self._choices = choices
 
         intro = QLabel(
             "Which recorded channel spectHR analyses for each role. <b>Automatic</b> "

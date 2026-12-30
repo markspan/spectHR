@@ -114,7 +114,7 @@ def readable_files(folder: str | Path) -> list[Path]:
     return sorted(out, key=lambda p: p.name.lower())
 
 
-def load(path: str | Path, **kwargs) -> "Session":
+def load(path: str | Path, **kwargs) -> Session:
     """Load *path* using the registered loader for its extension."""
     path = Path(path)
     spec = loader_for(path)

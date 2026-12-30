@@ -41,7 +41,7 @@ class TimelineModel:
     @staticmethod
     def open_window(
         extent: tuple[float, float] | None,
-    ) -> "tuple[WindowState, TimelineNavigator]":
+    ) -> tuple[WindowState, TimelineNavigator]:
         """Build a full-extent window and a navigator clamped to *extent*.
 
         The signal extent never changes during a session, so the navigator

@@ -1,22 +1,16 @@
 # Copyright (C) 2025 Mark Span <m.m.span@rug.nl>
 # SPDX-License-Identifier: GPL-2.0-only
+"""The spectHR desktop interface (PySide6 + matplotlib).
+
+Importing the package connects the headless library's one interactive hook:
+the ``.evt`` loader asks for the start / stop codes of an epoch through
+:func:`register_code_resolver`, and the interface answers with a dialog.
+Everything else is imported from its own module (``spectUI.main_window``,
+``spectUI.widgets``, ...).
+"""
 from spectHR.dataset.loaders.code_selection import register_code_resolver
-from spectHR.dataset.preprocessing import (
-    apply_beat_detection,
-    apply_bp_calibration,
-    apply_ecg_polarity,
-    apply_rsp_source,
-)
-from spectUI.common import LineHandler
 from spectUI.gui_invoke import run_in_gui_thread
-from spectUI.parameters import Parameters, populate_tree
-from spectUI.settings import AppSettings
-from spectUI.widgets import (
-    DirectorySelectorDialog,
-    EventCodeWindow,
-    LogWidget,
-    ParametersEditorDialog,
-)
+from spectUI.widgets import EventCodeWindow
 
 
 def _evt_code_resolver(other_codes, rtop_code):
@@ -40,19 +34,3 @@ def _evt_code_resolver(other_codes, rtop_code):
 
 
 register_code_resolver(_evt_code_resolver)
-
-__all__ = [
-    "AppSettings",
-    "DirectorySelectorDialog",
-    "EventCodeWindow",
-    "LineHandler",
-    "LogWidget",
-    "ParametersEditorDialog",
-    "Parameters",
-    "apply_beat_detection",
-    "apply_bp_calibration",
-    "apply_ecg_polarity",
-    "apply_rsp_source",
-    "populate_tree",
-    "run_in_gui_thread",
-]

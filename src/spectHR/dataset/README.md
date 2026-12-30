@@ -61,6 +61,14 @@ conventions. It is used before/at canonicalisation; afterwards the canonical
 `Session.*` getters suffice. See the note in
 [`preprocessing.py`](preprocessing.py) and [`../session/README.md`](../session/README.md).
 
+## Shared loader helpers ([`loaders/_shared.py`](loaders/_shared.py))
+
+Every loader presents its recording from t = 0 (`rebased`, which keeps role
+aliases shared), names channels the same way (`channel_key`: lower case,
+words joined by `_`, made unique), builds epochs from start / stop markers
+(`build_epochs`), and the CSV exports read their columns through
+`read_csv_columns`.
+
 ## Signal roles ([`signals.py`](signals.py))
 
 Which recorded channel serves as ECG, respiration, blood pressure and ICG,

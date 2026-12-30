@@ -59,6 +59,21 @@ def test_collect_has_arrays_per_epoch():
         assert ed["respiration"] is not None and ed["respiration"]["rsa"].size > 0
 
 
+def test_collect_exports_the_transfer_functions():
+    """Respiration is the transfer input when there is no BP channel; the
+    transfer function, its profile and its scalars must all be exported (a
+    renamed setting once made every transfer export fail silently)."""
+    s = _session()
+    tbl = s.epochs_table(AnalysisConfig.from_workspace(_WS))
+    data = EpochExporter(_WS, tbl.contexts).collect()
+    for ed in data.values():
+        assert ed["transfer"] is not None and ed["transfer"]["input_signal"] == "rsp"
+        assert ed["transfer"]["freqs"].size == ed["transfer"]["coherence"].size > 0
+        assert ed["transfer_profile"] is not None
+        assert set(ed["transfer_profile"]["bands"]) == {"VLF", "LF", "HF"}
+        assert any(key.startswith("HF_tf_") for key in ed["scalars"])
+
+
 def test_write_csv(tmp_path: Path):
     s = _session()
     tbl = s.epochs_table(AnalysisConfig.from_workspace(_WS))

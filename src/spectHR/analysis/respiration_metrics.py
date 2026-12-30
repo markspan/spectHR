@@ -91,10 +91,7 @@ def _mean_breath_hz(ctx):
     phases = getattr(ctx, "rsp_phases", None)
     if phases is None or len(phases) < 2:
         return None
-    try:
-        return mean_breath_frequency_hz(phases)
-    except Exception:
-        return None
+    return mean_breath_frequency_hz(phases)
 
 
 @epoch_metric(

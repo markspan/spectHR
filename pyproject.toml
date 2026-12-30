@@ -57,7 +57,7 @@ line-length = 100
 src = ["src", "tests"]
 
 [tool.ruff.lint]
-select = ["E", "W", "F", "I", "N"]
+select = ["E", "W", "F", "I", "N", "UP037"]   # UP037: no quoted annotations (future annotations)
 ignore = [
     # Scientific maths notation (matrices / constants: H, T, N, Q, B, C, ...)
     # reads better than snake_case here; PEP 8 itself permits single-cap names.

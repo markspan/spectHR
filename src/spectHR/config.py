@@ -90,7 +90,7 @@ class CardioParams:
     display_filtered:     bool  = False
 
     @property
-    def classify_kwargs(self) -> "Dict[str, Any]":
+    def classify_kwargs(self) -> Dict[str, Any]:
         """Keyword args for :func:`classify_ibi` (window_length, n_std, max_ibi_sec)."""
         return {
             "window_length": self.window_length,
@@ -99,7 +99,7 @@ class CardioParams:
         }
 
 
-def cardio_params_from_workspace(workspace: "Dict[str, Any] | None") -> CardioParams:
+def cardio_params_from_workspace(workspace: Dict[str, Any] | None) -> CardioParams:
     """Build a :class:`CardioParams` from a workspace dict (defaults when absent)."""
     cp  = (workspace or {}).get("CardioParameters", {}) or {}
     ibi = cp.get("IbiClassification", {}) or {}
@@ -121,7 +121,7 @@ def cardio_params_from_workspace(workspace: "Dict[str, Any] | None") -> CardioPa
 # ---------------------------------------------------------------------------
 
 
-def display_bands_from_workspace(workspace: "Dict[str, Any] | None") -> Dict[str, dict]:
+def display_bands_from_workspace(workspace: Dict[str, Any] | None) -> Dict[str, dict]:
     """Return the raw bands dict from the workspace for plot rendering.
 
     The plotting helpers (``_band_bounds``, ``_draw_band_fill``, etc.) work
@@ -133,7 +133,7 @@ def display_bands_from_workspace(workspace: "Dict[str, Any] | None") -> Dict[str
     return dict((workspace.get("FrequencyAnalysis", {}) or {}).get("bands", {}) or {})
 
 
-def psd_ci_alpha(workspace: "Dict[str, Any] | None") -> float:
+def psd_ci_alpha(workspace: Dict[str, Any] | None) -> float:
     """Read ``FrequencyAnalysis.confidence_interval_alpha``, default 0.05."""
     if workspace is None:
         return 0.05
@@ -142,8 +142,8 @@ def psd_ci_alpha(workspace: "Dict[str, Any] | None") -> float:
 
 
 def bp_calibration_from_workspace(
-    workspace: "Dict[str, Any] | None",
-) -> "tuple[float, float]":
+    workspace: Dict[str, Any] | None,
+) -> tuple[float, float]:
     """Return ``(bp_scale, bp_zero)`` for the manual BP calibration.
 
     The blood-pressure waveform is converted from raw ADC counts to mmHg
@@ -167,7 +167,7 @@ RSP_SOURCES = ("icg", "accelerometer")
 _DEFAULT_RSP_SOURCE = "icg"
 
 
-def rsp_source_from_workspace(workspace: "Dict[str, Any] | None") -> str:
+def rsp_source_from_workspace(workspace: Dict[str, Any] | None) -> str:
     """Return the configured respiration source for ICG-capable recordings.
 
     One of :data:`RSP_SOURCES`:
@@ -211,8 +211,8 @@ _STRICT_RATE_DEV: float = 0.50  # code -6: max fractional rate deviation from 20
 
 
 def rsa_rejection_from_workspace(
-    workspace: "Dict[str, Any] | None",
-) -> "tuple[float | None, float | None]":
+    workspace: Dict[str, Any] | None,
+) -> tuple[float | None, float | None]:
     """Return ``(max_ibi_deviation, max_rate_deviation)`` for the configured mode.
 
     Returns ``(None, None)`` for mode ``"none"`` (no rejection guards).
@@ -236,7 +236,7 @@ LOG_LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL")
 _DEFAULT_LOG_LEVEL = "INFO"
 
 
-def log_level_from_workspace(workspace: "Dict[str, Any] | None") -> int:
+def log_level_from_workspace(workspace: Dict[str, Any] | None) -> int:
     """Return the configured minimum log level as a ``logging`` constant.
 
     Reads ``workspace["Logging"]["level"]`` (one of :data:`LOG_LEVELS`) and
@@ -257,7 +257,7 @@ def log_level_from_workspace(workspace: "Dict[str, Any] | None") -> int:
 
 
 def profile_settings_from_workspace(
-    workspace: "Dict[str, Any] | None",
+    workspace: Dict[str, Any] | None,
 ) -> Dict[str, Any]:
     """Return ``workspace["Profiles"]`` flattened with defaults applied.
 
@@ -292,8 +292,8 @@ def profile_settings_from_workspace(
 
 
 def resolved_profile_bands(
-    workspace: "Dict[str, Any] | None",
-) -> "tuple[list[str], str | None]":
+    workspace: Dict[str, Any] | None,
+) -> tuple[list[str], str | None]:
     """Return ``(effective_bands, adaptive_band_name)`` for profile display/export.
 
     Centralises the band-selection rule used by both ``ProfilePlotWidget``
@@ -335,7 +335,7 @@ def resolved_profile_bands(
 
 
 def spectrogram_settings_from_workspace(
-    workspace: "Dict[str, Any] | None",
+    workspace: Dict[str, Any] | None,
 ) -> Dict[str, Any]:
     """Return ``workspace["Spectrogram"]`` flattened with defaults applied.
 
@@ -371,7 +371,7 @@ def spectrogram_settings_from_workspace(
 
 
 def transfer_settings_from_workspace(
-    workspace: "Dict[str, Any] | None",
+    workspace: Dict[str, Any] | None,
 ) -> Dict[str, Any]:
     """Return ``workspace["TransferAnalysis"]`` flattened with defaults applied.
 
@@ -426,7 +426,7 @@ def transfer_settings_from_workspace(
 
 def _bands_from_workspace(
     bands_dict: Dict[str, dict],
-    adaptive_bands: "Dict[str, dict] | None" = None,
+    adaptive_bands: Dict[str, dict] | None = None,
 ) -> Dict[str, BandSpec]:
     """Convert the workspace bands subdict to ``Dict[str, BandSpec]``.
 
@@ -563,7 +563,7 @@ class WorkspaceView:
 
     __slots__ = ("_ws", "__dict__")   # __dict__ needed for cached_property storage
 
-    def __init__(self, workspace: "Dict[str, Any] | None") -> None:
+    def __init__(self, workspace: Dict[str, Any] | None) -> None:
         self._ws: Dict[str, Any] = workspace or {}
 
     # ---- frequency analysis -----------------------------------------
@@ -586,7 +586,7 @@ class WorkspaceView:
     # ---- calibration ------------------------------------------------
 
     @property
-    def bp_calibration(self) -> "tuple[float, float]":
+    def bp_calibration(self) -> tuple[float, float]:
         """``(bp_scale, bp_zero)`` for manual BP calibration."""
         return bp_calibration_from_workspace(self._ws)
 
@@ -616,7 +616,7 @@ class WorkspaceView:
         return bool(ra.get("per_epoch", False))
 
     @property
-    def rsa_rejection(self) -> "tuple[float | None, float | None]":
+    def rsa_rejection(self) -> tuple[float | None, float | None]:
         """``(max_ibi_deviation, max_rate_deviation)`` for the configured mode."""
         return rsa_rejection_from_workspace(self._ws)
 
@@ -658,7 +658,7 @@ class WorkspaceView:
         return profile_settings_from_workspace(self._ws)
 
     @cached_property
-    def resolved_profile_bands(self) -> "tuple[list[str], str | None]":
+    def resolved_profile_bands(self) -> tuple[list[str], str | None]:
         """``(effective_bands, adaptive_band_name)`` for profile display/export."""
         return resolved_profile_bands(self._ws)
 
@@ -677,7 +677,7 @@ class WorkspaceView:
         return transfer_settings_from_workspace(self._ws)
 
     @cached_property
-    def transfer_config(self) -> "TransferConfig":
+    def transfer_config(self) -> TransferConfig:
         """Typed transfer-metric config (input signal, coherence, f_max, bands).
 
         The single place the flat transfer settings and the display bands are
@@ -700,7 +700,7 @@ class WorkspaceView:
 
     # ---- metric-facing config ---------------------------------------
 
-    def analysis_config(self) -> "AnalysisConfig":
+    def analysis_config(self) -> AnalysisConfig:
         """Build the metric-facing :class:`AnalysisConfig` from these settings.
 
         This is the single mapping from the typed workspace properties onto the

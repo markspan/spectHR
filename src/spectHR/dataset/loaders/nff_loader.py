@@ -17,15 +17,13 @@ from __future__ import annotations
 
 import struct
 from pathlib import Path
-from typing import TYPE_CHECKING
 
 import numpy as np
 
+from spectHR.dataset.loaders._shared import build_epochs, rebased, recording_end
 from spectHR.dataset.loaders.registry import register_loader
 from spectHR.logger import logger
-
-if TYPE_CHECKING:
-    from spectHR.session import Samples, Session
+from spectHR.session import Samples, Session
 
 
 class TNFF:
@@ -112,9 +110,6 @@ class TNFF:
     def get_interval(self, chan: int) -> int:
         self._get_channel_header(chan)
         return self._get_integer(self.channel_header, 14)
-
-    def get_sample_rate(self) -> float:
-        return 1_000_000 / self.get_interval(self.current_channel)
 
     # ---------------- calibration ----------------
     #
@@ -211,13 +206,12 @@ class TNFF:
         return struct.unpack("<" + str(sweep_size) + "h", buf)
 
 
-def _load_nff_samples(path: Path) -> tuple[dict[str, "Samples"], dict[str, bool]]:
+def _load_nff_samples(path: Path) -> tuple[dict[str, Samples], dict[str, bool]]:
     """Parse a .nff file and return ``(samples_dict, channel_calibrated_dict)``.
 
     This is the low-level parser called by the EVT loader.  For standalone
     NFF loading use :func:`load_nff_session`.
     """
-    from spectHR.session import Samples
     logger.info(f"Loading NFF: {path.name}")
 
     samples: dict[str, Samples] = {}
@@ -261,25 +255,14 @@ def _load_nff_samples(path: Path) -> tuple[dict[str, "Samples"], dict[str, bool]
 
 
 @register_loader(".nff", label="CARSPAN signals", companion_of=".evt")
-def load_nff_session(path: Path, **kwargs) -> "Session":
+def load_nff_session(path: Path, **kwargs) -> Session:
     """Load a standalone .nff file as a :class:`~spectHR.session.Session`.
 
     The resulting session has no epochs or events; call
-    ``session.with_detected_beats()`` to detect R-peaks.
+    ``spectHR.dataset.preprocess`` to detect R-peaks.
     """
-    from spectHR.dataset.loaders._epochs import build_epochs
-    from spectHR.session import Samples, Session
     samples, _calibrated = _load_nff_samples(path)
 
-    # Normalize: shift times so the earliest channel starts at 0
-    if samples:
-        t_min = min(float(s.times[0]) for s in samples.values() if s.times.size)
-        samples = {k: Samples(s.times - t_min, s.values, s.name) for k, s in samples.items()}
-
-    t_start = 0.0
-    t_end = max(
-        (float(s.times[-1]) for s in samples.values() if s.times.size),
-        default=0.0,
-    )
-    epochs = build_epochs([], [], t_start=t_start, t_end=t_end)
+    samples, _shift = rebased(samples)
+    epochs = build_epochs([], [], t_start=0.0, t_end=recording_end(samples))
     return Session(name=path.stem, samples=samples, epochs=epochs)

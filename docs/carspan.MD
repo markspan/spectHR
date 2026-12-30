@@ -997,9 +997,10 @@ module.
 | `T_AnaFunctions.pas` Coherence | `src/spectHR/analysis/transfer.py` | `_coherence` | Ported | |
 | `T_AnaFunctions.pas` Calculate_Energy | `src/spectHR/analysis/psd/_band_power.py` | `band_power_rectangular` | Ported | Rectangular integration |
 | `T_AnaFunctions.pas` Caluculate_WeightedCoherenceSom | `src/spectHR/analysis/transfer.py` | `_band_weighted_coherence` | Ported | |
-| `T_AnaFunctions.pas` Caluculate_ModulusSum | `src/spectHR/analysis/transfer.py` | `_band_modulus_mean` | Ported | |
-| `T_AnaFunctions.pas` Caluculate_PhaseSum | `src/spectHR/analysis/transfer.py` | `_band_phase_mean` | Ported | |
+| `T_AnaFunctions.pas` Caluculate_ModulusSum | `src/spectHR/analysis/transfer.py` | `_coherent_band_mean` | Ported | |
+| `T_AnaFunctions.pas` Caluculate_PhaseSum | `src/spectHR/analysis/transfer.py` | `_coherent_band_mean` | Ported | |
 | `T_AnaFunctions.pas` RunProfileSommation | `src/spectHR/analysis/profile.py` | `compute_band_power_profile` | Ported | |
+| `T_AnaFunctions.pas` GetNrOfProfiles / GetProfileData | `src/spectHR/analysis/sliding.py` | `window_grid` | Ported | Window count and centres (lines 1115, 1153); shared by the profile, transfer profile and spectrogram |
 | `T_AnaFunctions.pas` RunTransfer (profile) | `src/spectHR/analysis/transfer.py` | `compute_transfer_profile` | Ported | |
 | `T_AnaFunctions.pas` RunModIdx | `src/spectHR/analysis/psd/_engine.py` | mMI^2/Hz conversion in `_carspan_display` | Ported | Applied after PSD, not as in-place mutation |
 | `T_AnaFunctions.pas` MAW (RunMAW) | `src/spectHR/analysis/psd/_carspan.py` | `smooth_for_display` option (3-point MA via `smooth3`, `analysis/_smoothing.py`) | Ported | Applied display-side only; never affects integration |

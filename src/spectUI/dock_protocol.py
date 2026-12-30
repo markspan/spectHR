@@ -14,7 +14,8 @@ Two kinds of contract:
 
 * **Core** (:class:`DataDock`, :class:`TimelineDock`), what every dock (and
   every timeline dock) *must* provide.  :meth:`DataCoordinator.register`
-  enforces :class:`DataDock` at registration.
+  enforces :class:`DataDock` at registration; :class:`SessionDock` implements
+  the common half for the whole-session docks.
 * **Capabilities** (:class:`EmitsEpochsChanged`, :class:`EmitsAnnotation`,
   :class:`EmitsPlotsExport`), *optional* cross-dock signals a dock may expose.
   The host wires them with ``isinstance`` checks against these protocols, so
@@ -53,13 +54,36 @@ class DataDock(Protocol):
     def isVisible(self) -> bool: ...
 
 
+class SessionDock:
+    """The common half of :class:`DataDock` for a dock that analyses the whole
+    session at once (Results, Poincaré, epoch editor, the epoch grids).
+
+    It keeps the session and the settings, shows itself, and recomputes on a
+    new session; a parameter-only change just stores the settings, since the
+    coordinator refreshes the dependent docks itself.  The subclass provides
+    :meth:`refresh`.  List it before the Qt base class.
+    """
+
+    _session: Session | None = None
+    _config: Any = None
+
+    def set_session(self, session: Session, config: Any = None) -> None:
+        self._session = session
+        self._config = config
+        self.setVisible(True)
+        self.refresh()
+
+    def apply_config(self, config: Any) -> None:
+        self._config = config
+
+
 @runtime_checkable
 class TimelineDock(DataDock, Protocol):
     """A :class:`DataDock` whose visible window is coupled across siblings."""
 
     viewChanged: SignalInstance
 
-    def current_window(self) -> "tuple[float, float] | None": ...
+    def current_window(self) -> tuple[float, float] | None: ...
 
     def apply_window(self, x_min: float, x_max: float) -> None: ...
 

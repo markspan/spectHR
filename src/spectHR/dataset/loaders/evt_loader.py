@@ -4,27 +4,24 @@ from __future__ import annotations
 
 from collections import Counter
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 import numpy as np
 
+from spectHR.dataset.loaders._shared import build_epochs, rebased, recording_end
 from spectHR.dataset.loaders.code_selection import resolve_epoch_codes
 from spectHR.dataset.loaders.nff_loader import _load_nff_samples
 from spectHR.dataset.loaders.registry import register_loader
 from spectHR.logger import logger
-
-if TYPE_CHECKING:
-    from spectHR.session import Session
+from spectHR.session import Events, Samples, Session
 
 _IBI_SCALE_TO_SECONDS = 10_000.0
 _BP_SCALE_TO_MMHG = 10.0
 
 
 @register_loader(".evt", label="CARSPAN events")
-def load_evt(path: Path, **kwargs: Any) -> "Session":
+def load_evt(path: Path, **kwargs: Any) -> Session:
     """Load a CARSPAN .evt file (+ paired .nff if present) as a Session."""
-    from spectHR.dataset.loaders._epochs import build_epochs
-    from spectHR.session import Events, Samples, Session
 
     evt_path = Path(path)
     logger.info(f"Loading EVT: {evt_path}")
@@ -44,10 +41,7 @@ def load_evt(path: Path, **kwargs: Any) -> "Session":
     nff_path = evt_path.with_suffix(".nff")
     if nff_path.exists():
         raw_samples, _cal = _load_nff_samples(nff_path)
-        if raw_samples:
-            t_shift = min(float(s.times[0]) for s in raw_samples.values() if s.times.size)
-            samples = {k: Samples(s.times - t_shift, s.values, s.name)
-                       for k, s in raw_samples.items()}
+        samples, t_shift = rebased(raw_samples)
         logger.info(f"Loaded paired NFF: {nff_path.name}")
 
     # Rebase the EVT events into the same 0-based frame as the NFF samples.
@@ -64,10 +58,7 @@ def load_evt(path: Path, **kwargs: Any) -> "Session":
     t_start = float(min(all_times)) if all_times else 0.0
     t_end   = float(max(all_times)) if all_times else 0.0
 
-    if samples:
-        t_end = max(t_end, max(
-            float(s.times[-1]) for s in samples.values() if s.times.size
-        ))
+    t_end = max(t_end, recording_end(samples, default=t_end))
 
     # ---- epochs -------------------------------------------------------------
     epochs = build_epochs(marker_times, marker_labels, t_start=t_start, t_end=t_end)
@@ -80,146 +71,117 @@ def load_evt(path: Path, **kwargs: Any) -> "Session":
     )
 
 
-def _parse_evt(filename: Path):
-    """Return ``(rtop_times, marker_times, marker_labels)``."""
-    with filename.open("r") as f:
-        lines = f.readlines()
+def _read_evt(filename: Path) -> tuple[dict[str, list[int]], np.ndarray, np.ndarray]:
+    """The declared event codes and the ``(code, time)`` data rows of an EVT file.
 
-    has_data_header = any(ln.strip().lower().startswith("[data") for ln in lines)
-
-    in_events = False
-    in_timeseries = False
-    in_data = not has_data_header
-
-    rtop_code: int | None = None
-    # Begin/End epoch-marker codes, in declaration order (BeginBlock/EndBlock,
-    # Beginperiod/Enderiod, …).  Paired by position: the k-th Begin* with the
-    # k-th End*.
-    begin_codes: list[int] = []
-    end_codes: list[int] = []
-    timeseries_cols: dict[str, int] = {}
-    event_codes: list[int] = []
-    times_raw: list[float] = []
-    data_rows: list[list[str]] = []
-
+    Returns ``(declared, codes, times)``: *declared* maps ``"rpeak"``,
+    ``"begin"`` and ``"end"`` to the codes the ``[Events]`` section gives for
+    them, in declaration order (``BeginBlock``/``EndBlock``,
+    ``Beginperiod``/``Endperiod``, ...).  A file without a ``[Data`` header
+    is all data.
+    """
+    lines = filename.read_text().splitlines()
+    declared: dict[str, list[int]] = {"rpeak": [], "begin": [], "end": []}
+    codes: list[int] = []
+    times: list[float] = []
+    section = "" if any(ln.strip().lower().startswith("[data") for ln in lines) else "[data"
     for line in lines:
         stripped = line.strip()
         low = stripped.lower()
-
         if low.startswith("[end"):
             break
         if low.startswith("["):
-            in_events     = low.startswith("[events")
-            in_timeseries = low.startswith("[timeseries")
-            in_data       = low.startswith("[data")
+            section = low
             continue
-
-        if in_events and "=" in stripped:
-            key, _, val = stripped.partition("=")
-            key_l = key.strip().lower()
+        if section.startswith("[events") and "=" in stripped:
+            key, _, value = stripped.partition("=")
+            kind = next((k for k in declared if key.strip().lower().startswith(k)), None)
             try:
-                code = int(val.strip())
+                if kind is not None:
+                    declared[kind].append(int(value))
             except ValueError:
+                pass
+        elif section.startswith("[data"):
+            parts = stripped.split()
+            try:
+                code, t = int(parts[0]), float(parts[1])
+            except (IndexError, ValueError):
                 continue
-            if key_l.startswith("rpeak"):
-                rtop_code = code
-            elif key_l.startswith("begin"):
-                begin_codes.append(code)
-            elif key_l.startswith("end"):
-                end_codes.append(code)
-            continue
+            codes.append(code)
+            times.append(t)
+    return declared, np.asarray(codes), np.asarray(times)
 
-        if in_timeseries and "=" in stripped:
-            name = stripped.split("=", 1)[1].strip()
-            if name:
-                timeseries_cols[name] = 2 + len(timeseries_cols)
-            continue
 
-        if not in_data:
-            continue
+def _paired_markers(pairs, codes: np.ndarray, times: np.ndarray):
+    """One epoch per declared Begin/End *couple*, numbered across all pairs
+    in declaration order, then time order: one Block couple (11/12) then two
+    period couples (21/22) give epochs #1, #2 and #3."""
+    marker_times: list[float] = []
+    marker_labels: list[str] = []
+    k = 0
+    for begin, end in pairs:
+        starts, stops = sorted(times[codes == begin].tolist()), sorted(times[codes == end].tolist())
+        for bt, et in zip(starts, stops):
+            k += 1
+            marker_times += [float(bt), float(et)]
+            marker_labels += [f"start epoch #{k}", f"stop epoch #{k}"]
+    logger.info("EVT: %d epoch couple(s) from [Events] declarations", k)
+    return marker_times, marker_labels
 
-        parts = stripped.split()
-        if len(parts) < 2:
-            continue
-        try:
-            code = int(parts[0])
-            t    = float(parts[1])
-        except ValueError:
-            continue
 
-        event_codes.append(code)
-        times_raw.append(t)
-        data_rows.append(parts)
+def _inferred_markers(codes: np.ndarray, times: np.ndarray, rtop_code: int):
+    """Epoch markers from the non-R-top codes when none are declared.
 
-    if not times_raw:
+    Two distinct codes alternate start, stop; with more, the code-selection
+    hook (a dialog in the interface) says which codes start and stop epochs.
+    """
+    marker_times: list[float] = []
+    marker_labels: list[str] = []
+    other = codes != rtop_code
+    other_codes, other_times = codes[other], times[other]
+    distinct = np.unique(other_codes).size
+    if distinct > 2:
+        start_codes, stop_codes = resolve_epoch_codes(other_codes, rtop_code)
+        if start_codes and stop_codes:
+            for t in other_times[np.isin(other_codes, start_codes)]:
+                marker_times.append(float(t))
+                marker_labels.append("start epoch")
+            for t in other_times[np.isin(other_codes, stop_codes)]:
+                marker_times.append(float(t))
+                marker_labels.append("stop epoch")
+    elif distinct == 2:
+        for i in range(min(other_times[::2].size, other_times[1::2].size)):
+            marker_times += [float(other_times[2 * i]), float(other_times[2 * i + 1])]
+            marker_labels += [f"start epoch #{i + 1}", f"stop epoch #{i + 1}"]
+    return marker_times, marker_labels
+
+
+def _parse_evt(filename: Path):
+    """Return ``(rtop_times, marker_times, marker_labels)``."""
+    declared, codes, times = _read_evt(filename)
+    if not times.size:
         raise ValueError("EVT file contains no valid data.")
 
-    event_codes_arr = np.asarray(event_codes)
-    times_arr       = np.asarray(times_raw)
-
-    if rtop_code is None:
-        rtop_code = int(Counter(event_codes_arr.tolist()).most_common(1)[0][0])
-        logger.info(f"RTop event code inferred by frequency: {rtop_code}")
-    else:
+    if declared["rpeak"]:
+        rtop_code = declared["rpeak"][-1]
         logger.info(f"RTop event code from [Events] section: {rtop_code}")
-
-    rtop_mask  = event_codes_arr == rtop_code
-    rtop_times = times_arr[rtop_mask]
-
+    else:
+        rtop_code = int(Counter(codes.tolist()).most_common(1)[0][0])
+        logger.info(f"RTop event code inferred by frequency: {rtop_code}")
+    rtop_times = times[codes == rtop_code]
     if rtop_times.size == 0:
         raise ValueError("No RTops found in EVT file.")
 
-    # ---- epoch markers ------------------------------------------------------
-    marker_times: list[float]  = []
-    marker_labels: list[str]   = []
+    pairs = list(zip(declared["begin"], declared["end"]))
+    marker_times, marker_labels = (_paired_markers(pairs, codes, times) if pairs
+                                   else _inferred_markers(codes, times, rtop_code))
 
-    pairs = list(zip(begin_codes, end_codes))
-    if pairs:
-        # One epoch per Begin/End *couple*, numbered across all declared pairs
-        # in declaration order then time order: e.g. one Block couple (11/12)
-        # then two period couples (21/22) → epoch #1, #2, #3.
-        k = 0
-        for bcode, ecode in pairs:
-            b_times = sorted(times_arr[event_codes_arr == bcode].tolist())
-            e_times = sorted(times_arr[event_codes_arr == ecode].tolist())
-            for bt, et in zip(b_times, e_times):
-                k += 1
-                marker_times.append(float(bt))
-                marker_labels.append(f"start epoch #{k}")
-                marker_times.append(float(et))
-                marker_labels.append(f"stop epoch #{k}")
-        logger.info("EVT: %d epoch couple(s) from [Events] declarations", k)
-    else:
-        # No declared Begin/End codes: fall back to resolving the non-rtop
-        # codes (single-pair heuristic, or the UI code-selection dialog).
-        other_codes = event_codes_arr[~rtop_mask]
-        other_times = times_arr[~rtop_mask]
-        unique_other = np.unique(other_codes)
-        if unique_other.size > 2:
-            start_codes, stop_codes = resolve_epoch_codes(other_codes, rtop_code)
-            if start_codes and stop_codes:
-                for t in other_times[np.isin(other_codes, start_codes)]:
-                    marker_times.append(float(t))
-                    marker_labels.append("start epoch")
-                for t in other_times[np.isin(other_codes, stop_codes)]:
-                    marker_times.append(float(t))
-                    marker_labels.append("stop epoch")
-        elif unique_other.size == 2:
-            for i in range(min(other_times[::2].size, other_times[1::2].size)):
-                marker_times.extend([float(other_times[i*2]), float(other_times[i*2+1])])
-                marker_labels.extend([f"start epoch #{i+1}", f"stop epoch #{i+1}"])
-
-    # Adjust epoch starts to last R-peak before marker (CARSPAN convention)
-    adjusted: list[float] = []
+    # An epoch starts at the last R-peak before its marker (CARSPAN convention).
     for i, (t, label) in enumerate(zip(marker_times, marker_labels)):
-        if label.startswith("start"):
-            preceding = rtop_times[rtop_times < t]
-            adjusted.append(float(preceding[-1]) if preceding.size > 0 else t)
-        else:
-            adjusted.append(t)
-    marker_times = adjusted
+        preceding = rtop_times[rtop_times < t]
+        if label.startswith("start") and preceding.size:
+            marker_times[i] = float(preceding[-1])
 
     logger.info("EVT: loaded %d R-tops and %d epoch marker(s)",
                 rtop_times.size, len(marker_times) // 2)
-
     return rtop_times, marker_times, marker_labels

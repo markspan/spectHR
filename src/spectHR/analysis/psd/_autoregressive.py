@@ -61,7 +61,7 @@ class AutoregressiveOptions:
 _DEFAULT_AR_OPTIONS = AutoregressiveOptions()
 
 
-def _arburg(x: np.ndarray, order: int) -> "tuple[np.ndarray, float]":
+def _arburg(x: np.ndarray, order: int) -> tuple[np.ndarray, float]:
     """Fit an AR(*order*) model to *x* with Burg's method.
 
     Returns

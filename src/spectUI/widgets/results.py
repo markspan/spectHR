@@ -42,13 +42,15 @@ from PySide6.QtWidgets import (
 )
 
 from spectHR.analysis.metric_info import metric_info
-from spectHR.session import AnalysisConfig, Session
+from spectHR.logger import logger
+from spectHR.session import AnalysisConfig
+from spectUI.dock_protocol import SessionDock
 from spectUI.icons import Icon, load_icon
 from spectUI.plot_worker import DockScheduler
 from spectUI.widgets.results_model import Layout, MetricsTableModel
 
 
-class ResultsTableWidget(QWidget):
+class ResultsTableWidget(SessionDock, QWidget):
     """Per-epoch metrics table driven by :meth:`Session.epochs_table`."""
 
     #: Emitted after a results export, carrying the chosen directory, so the
@@ -57,13 +59,10 @@ class ResultsTableWidget(QWidget):
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        self._session: Session | None = None
-        self._config = None
         # The table is heavy (PEP ensemble + RSA + PSD per epoch), so it is
         # computed off the UI thread; a stale generation is discarded when a
         # newer edit supersedes it.
         self._scheduler = DockScheduler()
-        self._last_table = None
 
         self.model = MetricsTableModel(self)
         self.model.set_tooltip_provider(self._metric_description)
@@ -128,19 +127,6 @@ class ResultsTableWidget(QWidget):
     # Dock contract
     # ------------------------------------------------------------------
 
-    def set_session(self, session: Session, config=None) -> None:
-        self._session = session
-        self._config = config
-        self.setVisible(True)
-        self.refresh()
-
-    def apply_config(self, config) -> None:
-        """Adopt new analysis parameters (the coordinator triggers any refresh)."""
-        self._config = config
-
-    def set_epoch(self, name: str) -> None:  # noqa: ARG002, table shows all epochs
-        """No-op: the table always shows every active epoch."""
-
     def refresh(self) -> None:
         """Recompute the metrics table off-thread, then repopulate.
 
@@ -160,13 +146,11 @@ class ResultsTableWidget(QWidget):
         self._scheduler.submit("results", compute, self._on_table, self._on_error)
 
     def _on_table(self, table) -> None:
-        self._last_table = table
         self.model.set_power_unit(self._power_unit())
         self.model.set_table(table)
 
     @staticmethod
     def _on_error(exc: Exception) -> None:
-        from spectHR.logger import logger
         logger.exception("epochs_table failed", exc_info=exc)
 
     # ------------------------------------------------------------------

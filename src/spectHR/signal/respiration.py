@@ -35,45 +35,84 @@ __all__ = [
 ]
 
 
+#: Accelerometer respiration: the gravity low-pass, the respiration band
+#: (typical adult breathing, ~6-42 breaths per minute) and the spike clip.
+_GRAVITY_CUTOFF_HZ = 0.04
+_BREATHING_BAND_HZ = (0.10, 0.70)
+_WINSOR_Z = 8.0
+
+
+def _nan_interpolated(x: np.ndarray) -> np.ndarray:
+    """*x* with NaN gaps linearly interpolated (zeros when < 2 values are valid)."""
+    good = ~np.isnan(x)
+    if good.all():
+        return x
+    if good.sum() < 2:
+        return np.zeros_like(x)
+    idx = np.arange(x.size)
+    return np.interp(idx, idx[good], x[good])
+
+
+def _winsorized(x: np.ndarray, z: float) -> np.ndarray:
+    """*x* clipped to median ± *z* robust SDs (1.4826 MAD; the SD when MAD is 0)."""
+    med = np.median(x)
+    mad = np.median(np.abs(x - med))
+    sigma = 1.4826 * mad if mad > 0 else np.std(x)
+    return x if sigma <= 0 else np.clip(x, med - z * sigma, med + z * sigma)
+
+
+def _zero_phase(sos, x: np.ndarray) -> np.ndarray:
+    """*x* filtered forward and back; unfiltered when too short for the filter."""
+    if x.size < max(3 * (sos.shape[0] * 2 + 1), 15):
+        return x.copy()
+    return sosfiltfilt(sos, x)
+
+
 def accel_to_respiration(acc: np.ndarray, fs: float) -> np.ndarray:
     """Return a 1-D z-scored respiration surrogate from ``Nx3`` accelerometer data.
 
-    Gravity is removed with a 0.04 Hz low-pass, the linear acceleration is
-    band-passed to the respiration band (0.10–0.70 Hz), and the first principal
-    component of the band-passed 3-axis signal is the respiration surrogate.
+    1. Each axis is cleaned: NaN gaps interpolated, spikes (bumps, impacts)
+       clipped to the median ± 8 robust SDs.
+    2. Gravity (a 0.04 Hz low-pass, which tracks slow orientation changes) is
+       removed, leaving the linear acceleration.
+    3. That is band-passed to the respiration band (0.10–0.70 Hz).
+    4. The first principal component of the band-passed 3-axis signal is the
+       surrogate, signed to correlate positively with the axis that loads on
+       it most, so the same recording always gives the same sign.
 
-    Because the principal axis that captures chest expansion depends on
-    posture, running this **per epoch** (rather than once over the whole
+    Units do not matter (g or m/s²).  A signal too short to analyse gives
+    zeros.  Because the principal axis that captures chest expansion depends
+    on posture, running this **per epoch** (rather than once over the whole
     recording) gives a cleaner surrogate when posture changes between epochs,
     see ``apply_breath_phases(..., per_epoch=True)``.
     """
     acc = np.asarray(acc, dtype=float)
-    if acc.ndim != 2 or acc.shape[1] != 3 or acc.shape[0] < 8:
+    if acc.ndim != 2 or acc.shape[1] != 3 or acc.shape[0] < 8 or fs <= 0:
         return np.zeros(acc.shape[0] if acc.ndim else 0, dtype=float)
     nyq = 0.5 * fs
+    clean = np.column_stack([_winsorized(_nan_interpolated(acc[:, k]), _WINSOR_Z)
+                             for k in range(3)])
 
-    # Gravity removal (very low-pass), leaving linear acceleration.
-    wn_g = min(0.04 / nyq, 0.999)
-    sos_g = butter(2, wn_g, btype="low", output="sos")
-    gravity = np.column_stack([sosfiltfilt(sos_g, acc[:, k]) for k in range(3)])
-    lin = acc - gravity
+    sos_g = butter(2, min(_GRAVITY_CUTOFF_HZ / nyq, 0.999), btype="low", output="sos")
+    linear = clean - np.column_stack([_zero_phase(sos_g, clean[:, k]) for k in range(3)])
 
-    # Respiration bandpass.
-    lo = max(0.10 / nyq, 0.001)
-    hi = min(0.70 / nyq, 0.999)
+    # Edges as fractions of Nyquist, kept inside (0, 1) for a very low rate.
+    lo = max(_BREATHING_BAND_HZ[0] / nyq, 1e-6)
+    hi = min(_BREATHING_BAND_HZ[1] / nyq, 0.999)
+    band = linear
     if lo < hi:
-        sos_b = butter(4, [lo, hi], btype="band", output="sos")
-        band = np.column_stack([sosfiltfilt(sos_b, lin[:, k]) for k in range(3)])
-    else:
-        band = lin
+        sos_b = butter(4, [lo, hi], btype="bandpass", output="sos")
+        band = np.column_stack([_zero_phase(sos_b, linear[:, k]) for k in range(3)])
 
-    # PCA: project onto the largest-variance eigenvector.
-    X = band - band.mean(0)
-    C = (X.T @ X) / max(X.shape[0] - 1, 1)
-    _, evecs = eigh(C)            # ascending eigenvalues
-    rsp = X @ evecs[:, -1]
-    s = rsp.std()
-    return (rsp - rsp.mean()) / (s if s > 0 else 1.0)
+    X = band - band.mean(axis=0, keepdims=True)
+    evals, evecs = eigh((X.T @ X) / max(X.shape[0] - 1, 1))
+    pc1 = evecs[:, np.argsort(evals)[::-1][0]]
+    rsp = X @ pc1
+    main_axis = int(np.argmax(np.abs(pc1)))
+    if np.corrcoef(rsp, X[:, main_axis])[0, 1] < 0:
+        rsp = -rsp
+    s = np.std(rsp)
+    return (rsp - np.mean(rsp)) / (s if s > 0 else 1.0)
 
 
 def segment_respiration(
@@ -286,7 +325,7 @@ def segment_respiration(
     )
 
 
-def mean_breath_frequency_hz(view) -> "Optional[float]":
+def mean_breath_frequency_hz(view) -> Optional[float]:
     """Mean breathing frequency for the phases in *view*, in Hz.
 
     Pairs each phase with its successor (INH -> EXH or EXH -> INH) into a

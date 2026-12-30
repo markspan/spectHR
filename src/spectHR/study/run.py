@@ -17,6 +17,8 @@ from typing import Callable
 
 import numpy as np
 
+from spectHR._version import __version__
+from spectHR.session import AnalysisConfig
 from spectHR.study.design import RecordingEntry, StudyDesign
 
 __all__ = ["RecordingResult", "Spectrum", "StudyResults", "run_study"]
@@ -136,7 +138,6 @@ def _spectra(table) -> dict[str, Spectrum]:
 
 def _analyse(design: StudyDesign, entry: RecordingEntry, workspace, cache_dir) -> RecordingResult:
     from spectHR.dataset import cache_path, load_recording
-    from spectHR.session import AnalysisConfig
 
     path = design.path_of(entry)
     edited = cache_dir is not None and cache_path(cache_dir, path).is_file()
@@ -189,7 +190,6 @@ def run_study(design: StudyDesign, workspace=None, *, cache_dir: str | Path | No
         Polled before each recording; when it returns True the run stops and
         the results so far are returned, marked cancelled.
     """
-    from spectHR._version import __version__
 
     settings = _as_dict(workspace) or {}
     results = StudyResults(design=design, recordings=[],

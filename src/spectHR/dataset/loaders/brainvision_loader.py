@@ -29,16 +29,13 @@ import configparser
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING
 
 import numpy as np
 
-from spectHR.dataset.loaders._epochs import build_epochs
+from spectHR.dataset.loaders._shared import build_epochs, channel_key
 from spectHR.dataset.loaders.registry import register_loader
 from spectHR.logger import logger
-
-if TYPE_CHECKING:
-    from spectHR.session import Session
+from spectHR.session import Events, Samples, Session
 
 __all__ = ["VhdrHeader", "channel_keys", "load_brainvision", "read_markers", "read_vhdr"]
 
@@ -131,14 +128,17 @@ def read_markers(path: str | Path) -> list[tuple[int, str]]:
     return sorted(out)
 
 
-def _key(name: str, index: int) -> str:
-    """A channel's own session key: its name, lower case, words joined by ``_``."""
-    return re.sub(r"\W+", "_", name.lower()).strip("_") or f"ch{index + 1}"
+def _keys(header: VhdrHeader) -> list[str]:
+    """The session key of every channel, in header order (unique)."""
+    keys: list[str] = []
+    for i, ch in enumerate(header.channels):
+        keys.append(channel_key(ch.name, keys, fallback=f"ch{i + 1}"))
+    return keys
 
 
 def channel_keys(path: str | Path) -> list[str]:
     """Every channel of the recording by session key, from the header alone."""
-    return [_key(ch.name, i) for i, ch in enumerate(read_vhdr(path).channels)]
+    return _keys(read_vhdr(path))
 
 
 def _wanted(header: VhdrHeader, extra: tuple[str, ...]) -> dict[int, tuple[str, str | None]]:
@@ -149,8 +149,7 @@ def _wanted(header: VhdrHeader, extra: tuple[str, ...]) -> dict[int, tuple[str, 
     """
     out: dict[int, tuple[str, str | None]] = {}
     roles: set[str] = set()
-    for i, ch in enumerate(header.channels):
-        key = _key(ch.name, i)
+    for i, (ch, key) in enumerate(zip(header.channels, _keys(header))):
         role = ("ecg" if _ECG.match(ch.name) else "resp" if _RESP.match(ch.name) else None)
         if role in roles:
             role = None
@@ -162,12 +161,11 @@ def _wanted(header: VhdrHeader, extra: tuple[str, ...]) -> dict[int, tuple[str, 
 
 
 @register_loader(".vhdr", label="BrainVision", channels=channel_keys)
-def load_brainvision(path: str | Path, *, channels: tuple[str, ...] = (), **_kwargs) -> "Session":
+def load_brainvision(path: str | Path, *, channels: tuple[str, ...] = (), **_kwargs) -> Session:
     """A session from a BrainVision recording's physiological channels.
 
     *channels* names extra channels to load beside the ECG and respiration.
     """
-    from spectHR.session import Events, Samples, Session
 
     path = Path(path)
     header = read_vhdr(path)

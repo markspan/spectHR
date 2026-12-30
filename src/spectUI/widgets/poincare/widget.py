@@ -55,7 +55,7 @@ from spectHR.analysis.poincare import (
     poincare_density,
     poincare_geometry,
 )
-from spectHR.session import Session
+from spectUI.dock_protocol import SessionDock
 from spectUI.theme import PALETTE, epoch_colours
 from spectUI.theme.qt_style import PANEL_HEADER
 from spectUI.widgets.poincare.drawing import EpochLayer, PoincareView, draw_poincare
@@ -77,7 +77,7 @@ COLUMNS: tuple[tuple[str, str], ...] = (
 )
 
 
-class PoincareWidget(QWidget):
+class PoincareWidget(SessionDock, QWidget):
     """Lagged, multi-epoch Poincaré plot with per-epoch statistics."""
 
     annotationActivated = Signal(float)   # beat time (s) of a double-clicked point
@@ -85,8 +85,6 @@ class PoincareWidget(QWidget):
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        self._session: Session | None = None
-        self._config = None
         self._view = PoincareView()
         #: Drawn epochs: name -> EpochLayer; their scatters: name -> artist.
         self._layers: dict[str, EpochLayer] = {}
@@ -170,19 +168,6 @@ class PoincareWidget(QWidget):
     # ------------------------------------------------------------------
     # Dock contract
     # ------------------------------------------------------------------
-
-    def set_session(self, session: Session, config=None) -> None:
-        self._session = session
-        self._config = config
-        self.setVisible(True)
-        self.refresh()
-
-    def apply_config(self, config) -> None:
-        """Adopt new analysis parameters (the coordinator triggers any refresh)."""
-        self._config = config
-
-    def set_epoch(self, name: str) -> None:  # noqa: ARG002, all epochs shown at once
-        """No-op: every epoch has its own row in the table."""
 
     def refresh(self) -> None:
         if self._session is None:
@@ -346,7 +331,7 @@ class PoincareWidget(QWidget):
                 name, idx = hit
                 self.annotationActivated.emit(float(self._layers[name].cloud.t[idx]))
 
-    def _nearest_point(self, event) -> "tuple[str, int] | None":
+    def _nearest_point(self, event) -> tuple[str, int] | None:
         """The drawn point nearest the click, within :data:`_PICK_PX`."""
         best: tuple[str, int] | None = None
         best_d = _PICK_PX

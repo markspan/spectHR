@@ -633,7 +633,7 @@ def recompute_breath_phases(session: Session, params: _ParamsLike = None) -> Ses
     return apply_breath_phases(base, params)
 
 
-def _detect_per_epoch(session: Session, view: WorkspaceView) -> "Intervals | None":
+def _detect_per_epoch(session: Session, view: WorkspaceView) -> Intervals | None:
     """Segment respiration per analysis epoch and merge into one Intervals.
 
     Each active epoch other than the whole-recording ``"experiment"`` epoch is

@@ -56,7 +56,7 @@ CARSPAN Pascal source ``T_AnaFunctions.pas`` - function ``SOC``
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Literal, Optional, Tuple
 
 import numpy as np
@@ -319,7 +319,6 @@ def compute_carspan_psd_strict(
         ``power`` in raw ms²/Hz on the resampled display grid. The
         mixin's ``_carspan_display`` applies the mMI²/Hz conversion.
     """
-    from dataclasses import replace as _replace
     raw = compute_carspan_psd(
         event_times_s,
         alpha_ci=alpha_ci,
@@ -327,7 +326,7 @@ def compute_carspan_psd_strict(
             smooth_for_display=smooth, f_max=f_max,
         ),
     )
-    return _replace(raw, method="carspan_strict")
+    return replace(raw, method="carspan_strict")
 
 
 # ---------------------------------------------------------------------------

@@ -35,7 +35,7 @@ class BPModel(TimelineModel):
     bp: Samples | None
 
     @classmethod
-    def build(cls, session: Session, config=None) -> "BPModel":
+    def build(cls, session: Session, config=None) -> BPModel:
         bp = session.bp
         extent: tuple[float, float] | None = None
         if bp is not None and bp.times.size:

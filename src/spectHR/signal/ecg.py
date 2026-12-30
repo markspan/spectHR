@@ -35,7 +35,7 @@ def detect_ecg_polarity(
     bandpass: tuple[float, float] = (5.0, 20.0),
     min_peak_distance: float = 0.25,
     return_debug: bool = False,
-) -> "str | tuple[str, dict]":
+) -> str | tuple[str, dict]:
     """Determine whether an ECG signal is correctly oriented or inverted.
 
     Parameters

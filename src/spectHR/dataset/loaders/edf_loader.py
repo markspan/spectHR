@@ -7,7 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
-from spectHR.dataset.loaders._epochs import build_epochs
+from spectHR.dataset.loaders._shared import build_epochs, rebased, recording_end
 from spectHR.dataset.loaders.registry import register_loader
 from spectHR.logger import logger
 from spectHR.session import Samples, Session
@@ -172,14 +172,115 @@ def _parse_tals(raw: bytes, out: list) -> None:
 # Channel identification
 # ---------------------------------------------------------------------------
 
-_LABEL_ECG  = {"ecg"}
-_LABEL_DZ   = {"dz"}
-_LABEL_DZDT = {"dzdt", "dz/dt"}
-_LABEL_Z0   = {"z0"}
-_LABEL_MXR  = {"mxr"}
-_LABEL_MYR  = {"myr"}
-_LABEL_MZR  = {"mzr"}
-_LABEL_ANN  = {"edf annotations"}
+#: The VU-AMS channels spectHR uses, by role: role -> EDF labels (lower case).
+_ROLE_LABELS = {
+    "ecg": {"ecg"},
+    "dz": {"dz"},
+    "dzdt": {"dzdt", "dz/dt"},
+    "z0": {"z0"},
+    "mxr": {"mxr"},
+    "myr": {"myr"},
+    "mzr": {"mzr"},
+}
+_ANNOTATION_LABELS = {"edf annotations"}
+_ACCEL = ("mxr", "myr", "mzr")
+_DEVICE = "vuams"
+
+
+def _key(name: str) -> str:
+    """A VU-AMS channel's session key, e.g. ``ecg-[vuams]``."""
+    return f"{name}-[{_DEVICE}]"
+
+
+def _classify(sigs: list[dict]) -> tuple[dict[str, dict], list[dict]]:
+    """The EDF signals by role (:data:`_ROLE_LABELS`), and the others in file order."""
+    by_role: dict[str, dict] = {}
+    others: list[dict] = []
+    for sig in sigs:
+        if sig["data"] is None:
+            continue
+        label = sig["label"].lower()
+        role = next((r for r, labels in _ROLE_LABELS.items() if label in labels), None)
+        if role is not None:
+            by_role[role] = sig
+        elif label not in _ANNOTATION_LABELS:
+            others.append(sig)
+    return by_role, others
+
+
+def _sample_rate(sig: dict, rec_dur: float) -> float:
+    """Samples per second of an EDF signal (records of *rec_dur* seconds)."""
+    return sig["n_samples_per_rec"] / rec_dur if rec_dur > 0 else float(sig["n_samples_per_rec"])
+
+
+def _samples(sig: dict, key: str, rec_dur: float, values=None) -> Samples:
+    """The EDF signal *sig* (or *values* sampled like it) as a channel *key*."""
+    values = sig["data"].copy() if values is None else values
+    times = np.arange(len(values), dtype=float) / _sample_rate(sig, rec_dur)
+    return Samples(times, values, name=key)
+
+
+def _respiration(by_role: dict[str, dict], rec_dur: float, requested: str) -> dict[str, Samples]:
+    """Both respiration candidates, and the active ``rsp-[vuams]`` channel.
+
+    VU-AMS / VU-DAMS scores respiration and RSA from the thoracic impedance
+    (dZ): the physiological respiration signal, independent of posture.  The
+    accelerometer-PCA surrogate (chest-wall motion) depends on posture (the
+    gravity vector and the axis capturing chest expansion change between
+    supine, standing and sitting) and picks up body motion; it is useful for
+    ambulatory recordings or devices without an impedance channel.
+
+    Both candidates are stored so the choice can change after load (workspace
+    ``RespirationAnalysis.rsp_source``, applied by
+    :func:`spectHR.dataset.preprocessing.apply_rsp_source`).  The active
+    channel is the impedance signal (dZ, else dZ/dt), unless *requested* is
+    ``"accelerometer"`` and that candidate could be built, or there is no
+    impedance signal.
+    """
+    out: dict[str, Samples] = {}
+    impedance = by_role.get("dz") or by_role.get("dzdt")
+    if impedance is not None:
+        out[_key("rsp_icg")] = _samples(impedance, _key("rsp_icg"), rec_dur)
+    if all(axis in by_role for axis in _ACCEL):
+        try:
+            axes = [by_role[axis]["data"] for axis in _ACCEL]
+            n = min(len(a) for a in axes)
+            fs = _sample_rate(by_role["mxr"], rec_dur) if rec_dur > 0 else 1000.0
+            surrogate = _acc_to_rsp(np.column_stack([a[:n] for a in axes]), fs)
+            out[_key("rsp_acc")] = _samples(by_role["mxr"], _key("rsp_acc"), rec_dur, surrogate)
+        except Exception as exc:   # noqa: BLE001, the impedance candidate still serves
+            logger.warning(f"ACC→RSP failed: {exc}")
+
+    icg, acc = out.get(_key("rsp_icg")), out.get(_key("rsp_acc"))
+    if requested == "accelerometer" and acc is not None:
+        chosen, source = acc, "accelerometer-PCA"
+    elif icg is not None:
+        chosen, source = icg, "ICG (DZ thoracic impedance)"
+    elif acc is not None:
+        chosen, source = acc, "accelerometer-PCA (no ICG channel)"
+    else:
+        return out
+    out[_key("rsp")] = Samples(chosen.times.copy(), chosen.values.copy(), name=_key("rsp"))
+    logger.info(f"Loaded RSP ({source}) → {_key('rsp')}  ({chosen.times.size} samples)")
+    return out
+
+
+def _annotation_markers(annotations, cfg: dict[str, str]) -> tuple[list[float], list[str]]:
+    """EDF+C annotations as time-ordered epoch markers.
+
+    An annotation with a duration becomes a ``"start <label>"`` /
+    ``"stop <label>"`` pair, so the epoch builder derives the epoch; one
+    without is a plain marker.  *cfg* maps VU-AMS condition codes to labels.
+    """
+    events: list[tuple[float, str]] = []
+    for onset, duration, text in annotations:
+        label = _vuams_label(text, cfg)
+        if duration > 0:
+            events += [(onset, f"start {label}"), (onset + duration, f"stop {label}")]
+        else:
+            events.append((onset, label))
+    order = np.argsort([t for t, _ in events])
+    return [events[i][0] for i in order], [events[i][1] for i in order]
 
 
 # ---------------------------------------------------------------------------
@@ -282,200 +383,34 @@ def load_edf(path: Path, **kwargs) -> Session:
 
     hdr, sigs, annotations = _read_edf_data(str(path))
     rec_dur = hdr["rec_dur"]
-
-    def _timestamps(n_per_rec: int, total_samples: int) -> np.ndarray:
-        fs = n_per_rec / rec_dur if rec_dur > 0 else float(n_per_rec)
-        return np.arange(total_samples, dtype=float) / fs
-
-    # ------------------------------------------------------------------
-    # Classify channels by label
-    # ------------------------------------------------------------------
-    ecg_sig = dz_sig = dzdt_sig = z0_sig = None
-    acc_sigs: dict[str, dict] = {}
-    aux_sigs: list[dict] = []
-
-    for s in sigs:
-        if s["data"] is None:
-            continue
-        lc = s["label"].lower()
-        if lc in _LABEL_ECG:
-            ecg_sig = s
-        elif lc in _LABEL_DZ:
-            dz_sig = s
-        elif lc in _LABEL_DZDT:
-            dzdt_sig = s
-        elif lc in _LABEL_Z0:
-            z0_sig = s
-        elif lc in _LABEL_MXR:
-            acc_sigs["mxr"] = s
-        elif lc in _LABEL_MYR:
-            acc_sigs["myr"] = s
-        elif lc in _LABEL_MZR:
-            acc_sigs["mzr"] = s
-        elif lc not in _LABEL_ANN:
-            aux_sigs.append(s)
-
-    band_id  = "vuams"
-    ecg_name = f"ecg-[{band_id}]"
-    rsp_name = f"rsp-[{band_id}]"
+    by_role, others = _classify(sigs)
 
     samples: dict[str, Samples] = {}
+    if "ecg" in by_role:
+        ecg = samples[_key("ecg")] = _samples(by_role["ecg"], _key("ecg"), rec_dur)
+        fs = _sample_rate(by_role["ecg"], rec_dur) if rec_dur > 0 else 1000.0
+        logger.info(f"Loaded ECG → {_key('ecg')}  ({ecg.values.size} samples @ {fs:.0f} Hz)")
+    samples.update(_respiration(by_role, rec_dur, str(kwargs.get("rsp_source", "icg")).lower()))
 
-    # ------------------------------------------------------------------
-    # ECG
-    # ------------------------------------------------------------------
-    if ecg_sig is not None:
-        n = len(ecg_sig["data"])
-        times = _timestamps(ecg_sig["n_samples_per_rec"], n)
-        samples[ecg_name] = Samples(times, ecg_sig["data"].copy(), name=ecg_name)
-        fs_ecg = ecg_sig["n_samples_per_rec"] / rec_dur if rec_dur > 0 else 1000.0
-        logger.info(f"Loaded ECG → {ecg_name}  ({n} samples @ {fs_ecg:.0f} Hz)")
-
-    # ------------------------------------------------------------------
-    # Respiration: store BOTH candidate sources, then pick one for the
-    # active rsp-[vuams] channel.
-    #
-    # VU-AMS / VU-DAMS scores respiration and RSA from the thoracic
-    # impedance (dZ): it is the physiological respiration signal and is
-    # posture-independent.  The accelerometer-PCA surrogate (chest-wall
-    # motion) varies strongly with posture (the gravity vector and the axis
-    # capturing chest expansion change between supine / standing / sitting)
-    # and can lock onto non-respiratory body-motion components, detecting
-    # breaths at the wrong rate and roughly halving RSA relative to VU-AMS,
-    # but it is useful for ambulatory/movement recordings or devices without
-    # an impedance channel.
-    #
-    # Both candidates are stored so the choice is reconfigurable after load
-    # (workspace ``RespirationAnalysis.rsp_source``, applied by the UI via
-    # ``spectHR.dataset.preprocessing.apply_rsp_source``).  The active
-    # rsp-[vuams] defaults to the ICG (impedance) signal → accelerometer →
-    # DZDT.  The ``rsp_source`` kwarg,
-    # when given, overrides the default at load time without the UI.
-    # ------------------------------------------------------------
-    rsp_acc_name = f"rsp_acc-[{band_id}]"   # accelerometer-PCA candidate
-    rsp_icg_name = f"rsp_icg-[{band_id}]"   # thoracic-impedance (ICG) candidate
-
-    # ICG candidate (dZ thoracic impedance, or dZ/dt as a fallback).
-    icg_sig = dz_sig if dz_sig is not None else dzdt_sig
-    if icg_sig is not None:
-        n = len(icg_sig["data"])
-        times = _timestamps(icg_sig["n_samples_per_rec"], n)
-        samples[rsp_icg_name] = Samples(times, icg_sig["data"].copy(), name=rsp_icg_name)
-
-    # Accelerometer-PCA candidate.
-    if all(k in acc_sigs for k in ("mxr", "myr", "mzr")):
-        try:
-            xs, ys, zs = (acc_sigs[k]["data"] for k in ("mxr", "myr", "mzr"))
-            n_common = min(len(xs), len(ys), len(zs))
-            acc_mat  = np.column_stack([xs[:n_common], ys[:n_common], zs[:n_common]])
-            n_per_rec = acc_sigs["mxr"]["n_samples_per_rec"]
-            fs = n_per_rec / rec_dur if rec_dur > 0 else 1000.0
-            rsp_signal = _acc_to_rsp(acc_mat, fs)
-            times = _timestamps(n_per_rec, n_common)
-            samples[rsp_acc_name] = Samples(times, rsp_signal, name=rsp_acc_name)
-        except Exception as exc:
-            logger.warning(f"ACC→RSP failed: {exc}")
-
-    # Pick the active respiration channel.  The kwarg overrides the default;
-    # "accelerometer" only wins when that candidate was actually built.
-    requested = str(kwargs.get("rsp_source", "icg")).lower()
-    icg_ts = samples.get(rsp_icg_name)
-    acc_ts = samples.get(rsp_acc_name)
-
-    chosen, chosen_lbl = None, ""
-    if requested == "accelerometer" and acc_ts is not None:
-        chosen, chosen_lbl = acc_ts, "accelerometer-PCA"
-    elif icg_ts is not None:
-        chosen, chosen_lbl = icg_ts, "ICG (DZ thoracic impedance)"
-    elif acc_ts is not None:
-        chosen, chosen_lbl = acc_ts, "accelerometer-PCA (no ICG channel)"
-
-    if chosen is not None:
-        samples[rsp_name] = Samples(
-            chosen.times.copy(), chosen.values.copy(), name=rsp_name
-        )
-        logger.info(
-            f"Loaded RSP ({chosen_lbl}) → {rsp_name}  ({chosen.times.size} samples)"
-        )
-
-    # ------------------------------------------------------------------
-    # Store raw physiological channels as named auxiliary time series
-    # ------------------------------------------------------------------
-    _raw_map = [
-        (dz_sig,   f"dz-[{band_id}]"),
-        (dzdt_sig, f"dzdt-[{band_id}]"),
-        (z0_sig,   f"z0-[{band_id}]"),
-    ]
-    for sig, ts_name in _raw_map:
-        if sig is not None and ts_name not in samples:
-            n = len(sig["data"])
-            times = _timestamps(sig["n_samples_per_rec"], n)
-            samples[ts_name] = Samples(times, sig["data"].copy(), name=ts_name)
-            logger.debug(f"Stored auxiliary → {ts_name}")
-
-    for key, sig in acc_sigs.items():
-        ts_name = f"{key}-[{band_id}]"
-        if ts_name not in samples:
-            n = len(sig["data"])
-            times = _timestamps(sig["n_samples_per_rec"], n)
-            samples[ts_name] = Samples(times, sig["data"].copy(), name=ts_name)
-            logger.debug(f"Stored auxiliary → {ts_name}")
-
-    for sig in aux_sigs:
-        ts_name = f"{sig['label'].lower()}-[{band_id}]"
-        n = len(sig["data"])
-        times = _timestamps(sig["n_samples_per_rec"], n)
-        samples[ts_name] = Samples(times, sig["data"].copy(), name=ts_name)
-        logger.debug(f"Stored auxiliary → {ts_name}")
-
-    # ------------------------------------------------------------------
-    # EDF+C annotations → marker lists for epoch building
-    # Duration-based annotations become start/stop epoch pairs so that
-    # spectHR's epoch builder can derive epochs automatically.
-    # A VU-AMS .cfg file (same dir) maps numeric codes to readable labels.
-    # ------------------------------------------------------------------
-    cfg = _load_vuams_cfg(str(path))
-
-    marker_times: list[float] = []
-    marker_labels: list[str] = []
+    # The raw physiological channels, for inspection, and every other signal.
+    for role in ("dz", "dzdt", "z0", *(r for r in by_role if r in _ACCEL)):
+        if role in by_role and _key(role) not in samples:
+            samples[_key(role)] = _samples(by_role[role], _key(role), rec_dur)
+    for sig in others:
+        key = _key(sig["label"].lower())
+        samples[key] = _samples(sig, key, rec_dur)
 
     if annotations:
-        ev_times:  list[float] = []
-        ev_labels: list[str]   = []
-
-        for onset, duration, text in annotations:
-            label = _vuams_label(text, cfg)
-            if duration > 0:
-                ev_times.append(onset)
-                ev_labels.append(f"start {label}")
-                ev_times.append(onset + duration)
-                ev_labels.append(f"stop {label}")
-            else:
-                ev_times.append(onset)
-                ev_labels.append(label)
-
-        sort_order = np.argsort(ev_times)
-        marker_times  = [ev_times[i] for i in sort_order]
-        marker_labels = [ev_labels[i] for i in sort_order]
+        marker_times, marker_labels = _annotation_markers(annotations, _load_vuams_cfg(str(path)))
         logger.info(f"Loaded {len(annotations)} EDF annotations → {len(marker_times)} events")
-
-    # Fallback global start/stop so there is always at least one epoch
-    if not annotations and samples:
-        ref_s = next(iter(samples.values()))
-        if ref_s.times.size:
-            marker_times  = [float(ref_s.times[0]), float(ref_s.times[-1])]
+    else:   # always at least one epoch: the whole recording
+        marker_times, marker_labels = [], []
+        first = next(iter(samples.values()), None)
+        if first is not None and first.times.size:
+            marker_times = [float(first.times[0]), float(first.times[-1])]
             marker_labels = ["start experiment", "stop experiment"]
 
-    # ------------------------------------------------------------------
-    # Normalize so t=0 is the start of the earliest channel
-    # ------------------------------------------------------------------
-    if samples:
-        t_min = min(float(s.times[0]) for s in samples.values() if s.times.size)
-        if t_min != 0.0:
-            samples = {k: Samples(s.times - t_min, s.values, s.name) for k, s in samples.items()}
-            marker_times = [t - t_min for t in marker_times]
-
-    t_start = 0.0
-    t_end = max((float(s.times[-1]) for s in samples.values() if s.times.size), default=0.0)
-    epochs = build_epochs(marker_times, marker_labels, t_start=t_start, t_end=t_end)
+    samples, t_min = rebased(samples)
+    marker_times = [t - t_min for t in marker_times]
+    epochs = build_epochs(marker_times, marker_labels, t_start=0.0, t_end=recording_end(samples))
     return Session(name=Path(path).stem, samples=samples, epochs=epochs)

@@ -4,19 +4,16 @@ from __future__ import annotations
 
 import pickle
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 from spectHR.dataset.loaders.registry import register_loader
 from spectHR.logger import logger
-
-if TYPE_CHECKING:
-    from spectHR.session import Session
+from spectHR.session import Session
 
 
 @register_loader(".pkl", label="spectHR session")
-def load_pkl(path: Path, **kwargs: Any) -> "Session":
+def load_pkl(path: Path, **kwargs: Any) -> Session:
     """Load a pickled :class:`~spectHR.session.Session`."""
-    from spectHR.session import Session
     logger.debug(f"Loading Session from pickle: {path}")
     with open(path, "rb") as f:
         obj = pickle.load(f)

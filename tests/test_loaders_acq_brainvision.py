@@ -9,7 +9,8 @@ import numpy as np
 import pytest
 
 from spectHR.dataset.loaders import load, readable_files
-from spectHR.dataset.loaders.acq_loader import channel_key, role_of
+from spectHR.dataset.loaders._shared import channel_key
+from spectHR.dataset.loaders.acq_loader import role_of
 from spectHR.dataset.loaders.brainvision_loader import read_markers, read_vhdr
 
 ACQ = Path(__file__).resolve().parent / "data" / "acq" / "r42_test.acq"

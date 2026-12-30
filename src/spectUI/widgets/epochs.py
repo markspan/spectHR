@@ -27,6 +27,7 @@ from PySide6.QtGui import QCursor
 from PySide6.QtWidgets import QInputDialog, QMenu, QVBoxLayout, QWidget
 
 from spectHR.session import Epoch, Session
+from spectUI.dock_protocol import SessionDock
 from spectUI.theme import PALETTE, SIGNALS, epoch_colours
 
 _EDGE_PX = 8.0     # how near an edge counts as grabbing it (screen px)
@@ -37,15 +38,13 @@ _SUMMARY_MIN_PT = 110.0
 _SUMMARY_TWO_LINE_PT = 48.0
 
 
-class EpochEditorWidget(QWidget):
+class EpochEditorWidget(SessionDock, QWidget):
     """Draggable, renamable epoch bars; edits commit into the session."""
 
     epochsChanged = Signal()
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        self._session: Session | None = None
-        self._config = None
 
         self.fig = Figure(facecolor=PALETTE.surface)
         self.ax = self.fig.add_subplot(111)
@@ -76,17 +75,7 @@ class EpochEditorWidget(QWidget):
         # dict); a re-broadcast of the same session keeps the edited order.
         if self._session is None or session.epochs is not self._session.epochs:
             self._row_order = None
-        self._session = session
-        self._config = config
-        self.setVisible(True)
-        self.refresh()
-
-    def apply_config(self, config) -> None:
-        """Adopt new analysis parameters (the coordinator triggers any refresh)."""
-        self._config = config
-
-    def set_epoch(self, name: str) -> None:  # noqa: ARG002, shows all epochs
-        """No-op: the editor always shows the whole epoch table."""
+        super().set_session(session, config)
 
     def refresh(self) -> None:
         if self._session is None:

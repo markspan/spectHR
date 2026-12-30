@@ -38,6 +38,7 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass, replace
 
+from spectHR.dataset.preprocessing import apply_canonical_channels
 from spectHR.logger import logger
 from spectHR.session import Session
 
@@ -92,11 +93,6 @@ class SignalSelection:
 
     def choice(self, role: str) -> str:
         return getattr(self, role)
-
-    @property
-    def is_automatic(self) -> bool:
-        """True when nothing differs from the automatic choice."""
-        return self == SignalSelection()
 
     def as_dict(self) -> dict[str, str]:
         """Only the choices that differ from automatic (compact in the design file)."""
@@ -180,54 +176,63 @@ def apply_signal_selection(session: Session, selection: SignalSelection, *,
     (the loader's beats), ``None`` to adopt them for whatever is now selected
     (a session cached before roles were recorded).
     """
-    from spectHR.dataset.preprocessing import apply_canonical_channels
 
     s = normalise_channels(session)
-    samples, smap, events = dict(s.samples), dict(s.signal_map), dict(s.events)
-
+    samples, smap = dict(s.samples), dict(s.signal_map)
     for role in ROLES:
-        choice = selection.choice(role)
-        if choice == AUTO:
-            # Back to the automatic choice: its remembered pick, or (when the
-            # role was set explicitly from the start) a fresh automatic match.
-            pick = smap.get(_AUTO_PICK + role)
-            if smap.get(role) is not None and smap.get(role) != pick:
-                samples.pop(role, None)
-                smap.pop(role, None)
-                if pick in samples:
-                    samples[role] = samples[pick]
-                    smap[role] = pick
-        elif choice == "":
-            samples.pop(role, None)
-            smap[role] = ""
-        elif choice in samples:
-            samples[role] = samples[choice]
-            smap[role] = choice
-        else:
-            logger.warning(f"{session.name}: no channel {choice!r} for {ROLE_TITLES[role]}; "
-                           "keeping the automatic choice")
-    s = apply_canonical_channels(replace(s, samples=samples, signal_map=smap, events=events))
-    samples, smap, events = dict(s.samples), dict(s.signal_map), dict(s.events)
+        _point_role(role, selection.choice(role), samples, smap, session.name)
+    s = apply_canonical_channels(replace(s, samples=samples, signal_map=smap))
+    return _switch_beats(s, selection.beats, existing_beats)
 
-    # -- the beat series -----------------------------------------------------
-    ecg_source = smap.get("ecg") or None
+
+def _point_role(role: str, choice: str, samples: dict, smap: dict, name: str) -> None:
+    """Point the alias *role* at *choice* (in place on *samples* / *smap*)."""
+    if choice == AUTO:
+        # Back to the automatic choice: its remembered pick, or (when the
+        # role was set explicitly from the start) a fresh automatic match
+        # by apply_canonical_channels.
+        pick = smap.get(_AUTO_PICK + role)
+        if smap.get(role) is not None and smap.get(role) != pick:
+            samples.pop(role, None)
+            smap.pop(role, None)
+            if pick in samples:
+                samples[role] = samples[pick]
+                smap[role] = pick
+    elif choice == "":
+        samples.pop(role, None)
+        smap[role] = ""
+    elif choice in samples:
+        samples[role] = samples[choice]
+        smap[role] = choice
+    else:
+        logger.warning(f"{name}: no channel {choice!r} for {ROLE_TITLES[role]}; "
+                       "keeping the automatic choice")
+
+
+def _switch_beats(s: Session, beats: str, existing_beats: str | None) -> Session:
+    """Make the active beat series (``hrv``) the one of the selected source.
+
+    The source is the file when *beats* asks for it and the file has beats,
+    else the ECG channel now selected.  The current series is parked under its
+    own source, and the wanted one restored when it was parked before; when it
+    was not, ``hrv`` is left absent, to be detected.
+    """
+    events, smap = dict(s.events), dict(s.signal_map)
     current = smap.get("beats")
-    has_file_beats = current == BEATS_FROM_FILE or _PARKED + BEATS_FROM_FILE in events or (
-        current is None and "hrv" in events and existing_beats == BEATS_FROM_FILE)
-    wanted = (BEATS_FROM_FILE if selection.beats == BEATS_FROM_FILE and has_file_beats
-              else ecg_source)
-    if current is None and "hrv" in events:
+    file_beats = (current == BEATS_FROM_FILE or _PARKED + BEATS_FROM_FILE in events
+                  or (current is None and "hrv" in events and existing_beats == BEATS_FROM_FILE))
+    wanted = BEATS_FROM_FILE if beats == BEATS_FROM_FILE and file_beats else smap.get("ecg") or None
+    if current is None and "hrv" in events:     # beats of unrecorded origin
         current = existing_beats if existing_beats is not None else wanted
     if current != wanted:
-        if "hrv" in events and current:
-            events[_PARKED + current] = events.pop("hrv")
-        else:
-            events.pop("hrv", None)
+        active = events.pop("hrv", None)
+        if active is not None and current:
+            events[_PARKED + current] = active
         if wanted and _PARKED + wanted in events:
             events["hrv"] = events.pop(_PARKED + wanted)
-            logger.info(f"{session.name}: restored the beats of {wanted}")
+            logger.info(f"{s.name}: restored the beats of {wanted}")
     smap["beats"] = wanted or ""
-    return replace(s, samples=samples, events=events, signal_map=smap)
+    return replace(s, events=events, signal_map=smap)
 
 
 @dataclass(frozen=True)
@@ -250,7 +255,6 @@ def signal_choices(session: Session, channels: list[str] | None = None) -> Signa
     Works for a freshly loaded recording and for a processed one: automatic
     picks are resolved as the pipeline would resolve them.
     """
-    from spectHR.dataset.preprocessing import apply_canonical_channels
 
     s = apply_canonical_channels(normalise_channels(session))
     automatic = {role: s.signal_map[_AUTO_PICK + role] for role in ROLES

@@ -16,20 +16,15 @@ that commit is seen immediately by every other holder of the same session,
 the call-by-reference convenience V2 had from its mutable ``CardioSeries``,
 without giving up array immutability in the analysis layer.
 
-Two tiers of edit are exposed:
-
-``*_no_classify``
-    Apply the structural change and commit, leaving labels untouched, used
-    for instant feedback during a drag, with re-classification scheduled on
-    a background thread.
-``add`` / ``move`` / ``delete``
-    Apply the change *and* re-classify synchronously, for scripted or test
-    edits where labels must be correct on the next read.
+Edits (:meth:`~RTopController.add`, :meth:`~RTopController.move`,
+:meth:`~RTopController.delete`) change the peaks and commit at once, leaving
+the labels as they were: the prep widget gives instant feedback during a
+drag and re-classifies on a background thread, publishing the new labels
+through :attr:`~RTopController.labels`.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any
 
 import numpy as np
 
@@ -64,27 +59,16 @@ class RTopController:
     session
         The session to edit.  Must contain an ``events["hrv"]``
         :class:`Events`; a :class:`ValueError` is raised otherwise.
-    classify_params
-        Keyword args forwarded to :meth:`Events.reclassified`
-        (``window_length`` / ``n_std`` / ``max_ibi_sec``).  The widget passes
-        the workspace ``CardioParameters`` so a post-edit re-classification
-        uses exactly the thresholds the initial detection used; omit them to
-        use the classifier defaults.
     """
 
     EVENTS_KEY = "hrv"
 
-    def __init__(
-        self,
-        session: Session,
-        classify_params: "dict[str, Any] | None" = None,
-    ) -> None:
+    def __init__(self, session: Session) -> None:
         hrv = session.events.get(self.EVENTS_KEY)
         if hrv is None:
             raise ValueError("Session has no 'hrv' Events channel to edit.")
         self._session = session
         self._events: Events = hrv
-        self._classify_params: dict[str, Any] = dict(classify_params or {})
 
     # ------------------------------------------------------------------
     # Read access (delegated to the current Events)
@@ -153,46 +137,22 @@ class RTopController:
         return self._events.prev_abnormal(before)
 
     # ------------------------------------------------------------------
-    # Structural edits, no re-classification
+    # Edits (labels unchanged; the caller re-classifies)
     # ------------------------------------------------------------------
 
-    def move_no_classify(self, old_t: float, new_t: float) -> None:
+    def move(self, old_t: float, new_t: float) -> None:
         """Move the peak nearest *old_t* to *new_t*, keeping its label."""
         self._events = self._events.moved(old_t, new_t)
         self._commit()
 
-    def add_no_classify(self, t: float, label: str = "N") -> None:
+    def add(self, t: float, label: str = "N") -> None:
         """Insert a peak at time *t* with *label*."""
         self._events = self._events.added(t, label)
         self._commit()
 
-    def delete_no_classify(self, t: float) -> None:
+    def delete(self, t: float) -> None:
         """Delete the peak nearest *t*."""
         self._events = self._events.removed(t)
-        self._commit()
-
-    # ------------------------------------------------------------------
-    # Structural edits, with synchronous re-classification
-    # ------------------------------------------------------------------
-
-    def move(self, old_t: float, new_t: float) -> None:
-        """:meth:`move_no_classify` followed by synchronous re-classification."""
-        self.move_no_classify(old_t, new_t)
-        self.reclassify()
-
-    def add(self, t: float, label: str = "N") -> None:
-        """:meth:`add_no_classify` followed by synchronous re-classification."""
-        self.add_no_classify(t, label)
-        self.reclassify()
-
-    def delete(self, t: float) -> None:
-        """:meth:`delete_no_classify` followed by synchronous re-classification."""
-        self.delete_no_classify(t)
-        self.reclassify()
-
-    def reclassify(self) -> None:
-        """Recompute all beat labels via :meth:`Events.reclassified` and commit."""
-        self._events = self._events.reclassified(**self._classify_params)
         self._commit()
 
     # ------------------------------------------------------------------

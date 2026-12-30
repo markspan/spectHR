@@ -138,24 +138,36 @@ def grand_average_spectra(results: StudyResults) -> list[GrandSpectrum]:
     cells = _per_person(results)
     for key in sorted(cells, key=_cell_order(results)):
         group, session, epoch = key
-        members = [[r.spectra[epoch] for r in recs if epoch in r.spectra]
+        spectra = [[r.spectra[epoch] for r in recs if epoch in r.spectra]
                    for recs in cells[key].values()]
-        members = [m for m in members if m]
-        if not members:
+        averaged = _person_spectra([m for m in spectra if m])
+        if averaged is None:
             continue
-        units = [s.unit for m in members for s in m]
-        unit = max(set(units), key=units.count)
-        members = [[s for s in m if s.unit == unit] for m in members]
-        members = [m for m in members if m]
-        lo = max(float(s.freqs.min()) for m in members for s in m)
-        hi = min(float(s.freqs.max()) for m in members for s in m)
-        if not hi > lo:
-            continue
-        grid = np.linspace(lo, hi, _GRID_POINTS)
-        per_person = np.array([np.mean([np.interp(grid, s.freqs, s.power) for s in m], axis=0)
-                               for m in members])
+        grid, per_person, unit, method = averaged
         n = per_person.shape[0]
         sem = per_person.std(axis=0, ddof=1) / np.sqrt(n) if n > 1 else np.full(grid.size, np.nan)
         out.append(GrandSpectrum(group, session, epoch, grid, per_person.mean(axis=0), sem, n,
-                                 unit, members[0][0].method))
+                                 unit, method))
     return out
+
+
+def _person_spectra(persons: list[list]):
+    """``(grid, per-person power, unit, method)`` for one cell, or ``None``.
+
+    *persons* holds each person's spectra (one per recording).  Only spectra
+    in the majority unit are used; each person's are averaged on the grid
+    spanning the frequencies every spectrum covers.
+    """
+    if not persons:
+        return None
+    units = [s.unit for spectra in persons for s in spectra]
+    unit = max(set(units), key=units.count)
+    persons = [kept for spectra in persons if (kept := [s for s in spectra if s.unit == unit])]
+    lo = max(float(s.freqs.min()) for spectra in persons for s in spectra)
+    hi = min(float(s.freqs.max()) for spectra in persons for s in spectra)
+    if not hi > lo:
+        return None
+    grid = np.linspace(lo, hi, _GRID_POINTS)
+    per_person = np.array([np.mean([np.interp(grid, s.freqs, s.power) for s in spectra], axis=0)
+                           for spectra in persons])
+    return grid, per_person, unit, persons[0][0].method

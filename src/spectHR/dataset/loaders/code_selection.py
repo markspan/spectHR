@@ -36,7 +36,7 @@ def register_code_resolver(resolver: CodeResolver | None) -> None:
 
 def resolve_epoch_codes(
     other_codes: Sequence[int], rtop_code: int
-) -> "tuple[list[int], list[int]]":
+) -> tuple[list[int], list[int]]:
     """Resolve start/stop codes via the registered resolver.
 
     Returns ``([], [])`` when no resolver is registered (headless), so the

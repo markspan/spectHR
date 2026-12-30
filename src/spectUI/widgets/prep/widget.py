@@ -78,7 +78,7 @@ class _LineDrag:
 class PrepPlotWidget(TimelineView):
     """Interactive ECG pre-processing and R-peak annotation dock.
 
-    Signals (in addition to the inherited ``viewChanged`` / ``epoch_request``)
+    Signals (in addition to the inherited ``viewChanged``)
     -------
     dataEdited
         Emitted (no payload) after every committed R-peak edit.  Listeners
@@ -146,17 +146,6 @@ class PrepPlotWidget(TimelineView):
         The mode itself is read live from the combo box by the gesture hooks.
         """
         self._line_drag = None
-
-    def prepPlot(self, data: Session, x_min=None, x_max=None):
-        """V2-compatible entry point: load *data*, return the figure."""
-        self.set_session(data)
-        m = self._model
-        if (x_min is not None or x_max is not None) and m is not None:
-            t0, t1 = m.extent if m.extent is not None else (0.0, 1.0)
-            m.window.x_min = float(x_min) if x_min is not None else t0
-            m.window.x_max = float(x_max) if x_max is not None else t1
-            self.redraw()
-        return self.fig
 
     # ------------------------------------------------------------------
     # Main-panel rendering
@@ -357,7 +346,7 @@ class PrepPlotWidget(TimelineView):
         else:
             self.redraw()
 
-    def _nearest_marker(self, event) -> "int | None":
+    def _nearest_marker(self, event) -> int | None:
         """Index of the marker within :data:`_PICK_TOLERANCE_PX` of the cursor.
 
         Compares in screen pixels so the grab tolerance is uniform at any zoom.
@@ -379,7 +368,7 @@ class PrepPlotWidget(TimelineView):
         m = self._model
         if m is None or m.rtop_ctrl is None:
             return
-        m.rtop_ctrl.add_no_classify(t, label="N")
+        m.rtop_ctrl.add(t, label="N")
         self._after_edit()
 
     def _apply_move(self, old_t: float, new_t: float) -> None:
@@ -387,7 +376,7 @@ class PrepPlotWidget(TimelineView):
         m = self._model
         if m is None or m.rtop_ctrl is None:
             return
-        m.rtop_ctrl.move_no_classify(old_t, new_t)
+        m.rtop_ctrl.move(old_t, new_t)
         self._after_edit()
 
     def _apply_delete(self, t: float) -> None:
@@ -395,7 +384,7 @@ class PrepPlotWidget(TimelineView):
         m = self._model
         if m is None or m.rtop_ctrl is None:
             return
-        m.rtop_ctrl.delete_no_classify(t)
+        m.rtop_ctrl.delete(t)
         self._after_edit()
 
     def _after_edit(self) -> None:

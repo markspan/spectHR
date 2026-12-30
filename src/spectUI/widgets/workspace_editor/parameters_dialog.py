@@ -229,6 +229,16 @@ _FIELD_HELP: dict[str, str] = {
 # ----------------------------------------------------------------------
 
 
+def _parse(text: str, parsers, default):
+    """The first of *parsers* that accepts *text*, else *default*."""
+    for parse in parsers:
+        try:
+            return parse(text)
+        except ValueError:
+            pass
+    return default
+
+
 class ParametersEditorDialog(QDialog):
     """
     Generic dialog that reads *all* non-directory sections from the workspace
@@ -496,13 +506,15 @@ class ParametersEditorDialog(QDialog):
     # ------------------------------------------------------------------
 
     def _make_group(self, title: str, data: dict, prefix: str) -> QGroupBox:
-        # Render as a matrix only when this dict-of-dicts is *actually*
-        # shaped like a band table - every inner dict must carry
-        # numeric ``low`` / ``high`` and a non-empty string ``color``.
-        # Plain ``key in v`` is too loose: an earlier loose check could
-        # have written ``low: None / high: None / color: None`` into
-        # unrelated sections (e.g. CardioParameters.IbiClassification)
-        # on save, and we must not pick those back up as bands.
+        """A group box for the settings section *data* at *prefix*.
+
+        A dict-of-dicts shaped like a band table becomes a table (every inner
+        dict must carry numeric ``low`` / ``high`` and a non-empty ``color``:
+        a looser check once wrote ``low: None`` and friends into unrelated
+        sections on save).  Otherwise each item, in order, becomes a labelled
+        row; a nested dict becomes a nested group; the pairs listed in
+        ``_HORIZONTAL_GROUPS`` share one row.
+        """
         if data and all(self._looks_like_band_spec(v) for v in data.values()):
             return self._make_table_group(title, data, prefix)
 
@@ -511,142 +523,112 @@ class ParametersEditorDialog(QDialog):
         layout = QVBoxLayout(group)
         layout.setSpacing(4)
 
-        # Render each item in iteration order: scalars become a label+widget
-        # row, dicts become nested group boxes. Pairs listed in
-        # ``_HORIZONTAL_PAIRS`` are emitted side-by-side as one row.
         consumed: set[str] = set()
-        items = list(data.items())
-        for idx, (key, value) in enumerate(items):
+        for key, value in data.items():
             if key in consumed:
                 continue
-            path = "{}.{}".format(prefix, key)
-
-            # Horizontal grouping: when (prefix, key) is the head of a
-            # configured group AND every follower exists in ``data`` and
-            # is a plain scalar (not band-list / adaptive dict / nested
-            # dict), render the whole group on one QHBoxLayout row.
-            group_followers = self._HORIZONTAL_GROUPS.get(path)
-            if (
-                group_followers is not None
-                and not isinstance(value, dict)
-                and all(k in data and not isinstance(data[k], dict)
-                        for k in group_followers)
-            ):
-                # Reject if any member is band-list or adaptive (those
-                # carry custom widgets that don't share a row cleanly).
-                member_keys = [key] + list(group_followers)
-                member_paths = [f"{prefix}.{k}" for k in member_keys]
-                if not any(
-                    self._is_band_list_path(mp)
-                    or self._is_adaptive_bands_path(mp)
-                    for mp in member_paths
-                ):
-                    row = QHBoxLayout()
-                    for i, mk in enumerate(member_keys):
-                        mp = member_paths[i]
-                        mv = value if mk == key else data[mk]
-                        w  = self._make_widget(mk, mv, path=mp)
-                        self._widgets[mp] = (w, mv)
-                        label_txt = self._LABEL_ALIASES.get(mp, _label(mk))
-                        lbl = QLabel(label_txt + ":")
-                        self._field_labels[mp] = lbl
-                        if i == 0:
-                            lbl.setMinimumWidth(160)
-                        else:
-                            lbl.setMinimumWidth(60)
-                        lbl.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
-                        if i > 0:
-                            row.addSpacing(12)
-                        row.addWidget(lbl)
-                        row.addWidget(w, 1)
-                    layout.addLayout(row)
-                    consumed.update(group_followers)
-                    continue
-
-            if self._is_adaptive_bands_path(path):
-                # adaptive_bands is a dict, so it must be intercepted
-                # before the generic isinstance(value, dict) branch.
+            path = f"{prefix}.{key}"
+            followers = self._horizontal_followers(path, key, value, data, prefix)
+            if followers:
+                self._add_horizontal_row(layout, prefix, [key, *followers], data)
+                consumed.update(followers)
+            elif self._is_adaptive_bands_path(path):
+                # A dict, so intercepted before the nested-group branch.
                 widget = _AdaptiveBandWidget(
                     current=dict(value) if isinstance(value, dict) else {},
                     universe=self._all_band_names,
                 )
                 self._widgets[path] = (widget, value)
-                row = QHBoxLayout()
-                label = QLabel(_label(key) + ":")
-                label.setMinimumWidth(160)
-                label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
-                row.addWidget(label)
-                row.addWidget(widget, 1)
-                layout.addLayout(row)
+                layout.addLayout(self._row(_label(key), widget))
             elif isinstance(value, dict):
                 sub_group = self._make_group(key, value, prefix=path)
                 self._section_groups[path] = sub_group
                 layout.addWidget(sub_group)
             elif self._is_band_list_path(path):
-                # ``Profiles.bands`` is a list of band names the profile
-                # plot should draw. Render it as a multi-select bound to
-                # the live band universe so users can't pick names that
-                # don't exist (and stale names from a band rename get
-                # cleaned up next time the dialog is saved).
+                # A list of band names, as a multi-select over the live band
+                # universe: no name that does not exist can be picked, and a
+                # stale name (after a band rename) is dropped on the next save.
                 widget = _BandMultiSelectWidget(
                     selected=list(value) if value else [],
                     universe=self._all_band_names,
                 )
                 self._widgets[path] = (widget, value)
-                row = QHBoxLayout()
-                label = QLabel(_label(key) + ":")
-                label.setMinimumWidth(160)
-                label.setAlignment(Qt.AlignRight | Qt.AlignTop)
-                row.addWidget(label)
-                row.addWidget(widget, 1)
-                layout.addLayout(row)
+                layout.addLayout(self._row(_label(key), widget, top=True))
             else:
                 widget = self._make_widget(key, value, path=path)
                 self._widgets[path] = (widget, value)
+                label = self._LABEL_ALIASES.get(path, _label(key))
+                layout.addLayout(self._row(label, widget, register=path))
 
-                row = QHBoxLayout()
-                label_txt = self._LABEL_ALIASES.get(path, _label(key))
-                label = QLabel(label_txt + ":")
-                self._field_labels[path] = label
-                label.setMinimumWidth(160)
-                label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
-                row.addWidget(label)
-                row.addWidget(widget, 1)
-                layout.addLayout(row)
-
-        # ---- post-loop: wire adaptive_bands selection, grey out siblings
-        # When the user picks a band in the adaptive-band dropdown:
-        #   * the regular "bands" list is greyed, one adaptive band drives
-        #     the profile, the static list is no longer the primary selector.
-        #   * the adaptive_source combo is enabled (it becomes meaningful).
-        #   * the smooth_breath_freq checkbox is enabled (only relevant when
-        #     an adaptive band is active).
-        # When "- none -" is selected, reverse all three.
-        ab_path            = f"{prefix}.adaptive_bands"
-        bands_path         = f"{prefix}.bands"
-        source_path        = f"{prefix}.adaptive_source"
-        smooth_breath_path = f"{prefix}.smooth_breath_freq"
-        if ab_path in self._widgets:
-            ab_widget, _ = self._widgets[ab_path]
-            if isinstance(ab_widget, _AdaptiveBandWidget):
-                has_sel = ab_widget._combo.currentIndex() > 0
-
-                if bands_path in self._widgets:
-                    bw, _ = self._widgets[bands_path]
-                    bw.setEnabled(not has_sel)
-                    ab_widget._combo.currentIndexChanged.connect(
-                        lambda idx, w=bw: w.setEnabled(idx == 0)
-                    )
-
-                for dep_path in (source_path, smooth_breath_path):
-                    if dep_path in self._widgets:
-                        dw, _ = self._widgets[dep_path]
-                        dw.setEnabled(has_sel)
-                        ab_widget._combo.currentIndexChanged.connect(
-                            lambda idx, w=dw: w.setEnabled(idx > 0)
-                        )
-
+        self._wire_adaptive_band(prefix)
         return group
+
+    def _row(self, text: str, widget: QWidget, *, top: bool = False,
+             register: str | None = None, width: int = 160) -> QHBoxLayout:
+        """A ``text:`` label (right-aligned, *width* px) beside *widget*.
+
+        *register* records the label under that path, so the field can be
+        greyed with its label; *top* aligns the label with a tall widget's top.
+        """
+        row = QHBoxLayout()
+        label = QLabel(text + ":")
+        label.setMinimumWidth(width)
+        label.setAlignment(Qt.AlignRight | (Qt.AlignTop if top else Qt.AlignVCenter))
+        if register is not None:
+            self._field_labels[register] = label
+        row.addWidget(label)
+        row.addWidget(widget, 1)
+        return row
+
+    def _horizontal_followers(self, path: str, key: str, value, data: dict,
+                              prefix: str) -> list[str]:
+        """The keys sharing *key*'s row, or ``[]`` when it stands alone.
+
+        *path* must head a configured group whose members are all present,
+        plain scalars, and none of them a band list or adaptive-band dict
+        (their custom widgets do not share a row cleanly).
+        """
+        followers = self._HORIZONTAL_GROUPS.get(path)
+        if followers is None or isinstance(value, dict):
+            return []
+        if not all(k in data and not isinstance(data[k], dict) for k in followers):
+            return []
+        members = [f"{prefix}.{k}" for k in (key, *followers)]
+        if any(self._is_band_list_path(m) or self._is_adaptive_bands_path(m) for m in members):
+            return []
+        return list(followers)
+
+    def _add_horizontal_row(self, layout: QVBoxLayout, prefix: str, keys: list[str],
+                            data: dict) -> None:
+        """The settings *keys* of one section side by side on one row."""
+        row = QHBoxLayout()
+        for i, key in enumerate(keys):
+            path = f"{prefix}.{key}"
+            widget = self._make_widget(key, data[key], path=path)
+            self._widgets[path] = (widget, data[key])
+            if i > 0:
+                row.addSpacing(12)
+            row.addLayout(self._row(self._LABEL_ALIASES.get(path, _label(key)), widget,
+                                    register=path, width=160 if i == 0 else 60), 1)
+        layout.addLayout(row)
+
+    def _wire_adaptive_band(self, prefix: str) -> None:
+        """Choosing an adaptive band greys the static band list and enables
+        its source and breath-smoothing settings; "- none -" reverses that."""
+        adaptive = self._widgets.get(f"{prefix}.adaptive_bands", (None,))[0]
+        if not isinstance(adaptive, _AdaptiveBandWidget):
+            return
+        combo = adaptive._combo
+        chosen = combo.currentIndex() > 0
+        if f"{prefix}.bands" in self._widgets:
+            bands = self._widgets[f"{prefix}.bands"][0]
+            bands.setEnabled(not chosen)
+            combo.currentIndexChanged.connect(lambda idx, w=bands: w.setEnabled(idx == 0))
+        for dependent in (f"{prefix}.adaptive_source", f"{prefix}.smooth_breath_freq"):
+            if dependent in self._widgets:
+                widget = self._widgets[dependent][0]
+                widget.setEnabled(chosen)
+                combo.currentIndexChanged.connect(lambda idx, w=widget: w.setEnabled(idx > 0))
 
     # Workspace paths whose value is a list of band names. Each gets
     # rendered as a tick-box band picker (``_BandMultiSelectWidget``)
@@ -876,39 +858,24 @@ class ParametersEditorDialog(QDialog):
     # ------------------------------------------------------------------
 
     @staticmethod
-    def _coerce(raw_text: str, original: Any) -> Any:
+    def _coerce(raw: Any, original: Any) -> Any:
+        """Convert the widget's text *raw* back to the type of *original*.
+
+        Floats stay floats and ints stay ints (``"2.0"`` is accepted for an
+        int); text that does not parse keeps the original value.  An empty
+        field (or ``"none"``) for a ``None`` original stays ``None``; other
+        text for it becomes a number when it parses, else a string.
         """
-        Convert the string from the widget back to the type of the original value.
-        ``None`` originals are kept as ``None`` when the field is empty, otherwise
-        treated as a string.
-        """
+        text = str(raw).strip()
         if isinstance(original, bool):
-            return raw_text.strip().lower() in ("true", "1", "yes")
+            return text.lower() in ("true", "1", "yes", "on")
         if isinstance(original, int):
-            try:
-                return int(raw_text)
-            except ValueError:
-                return original
+            return _parse(text, (int, lambda t: int(float(t))), original)
         if isinstance(original, float):
-            try:
-                return float(raw_text)
-            except ValueError:
-                return original
+            return _parse(text, (float,), original)
         if original is None:
-            stripped = raw_text.strip()
-            if stripped == "":
-                return None
-            # Try numeric coercion for previously-null fields
-            try:
-                return int(stripped)
-            except ValueError:
-                pass
-            try:
-                return float(stripped)
-            except ValueError:
-                pass
-            return stripped
-        return raw_text  # str
+            return None if text.lower() in ("", "none") else _parse(text, (int, float), text)
+        return str(raw)
 
     # ------------------------------------------------------------------
     # Public result accessor
@@ -944,39 +911,7 @@ class ParametersEditorDialog(QDialog):
                 else:
                     raw = widget.text()
 
-                # Coerce to the type of the original value so floats
-                # stay floats and ints stay ints. None and empty
-                # strings round-trip back to None.
-                if isinstance(original, bool):
-                    s = str(raw).strip().lower()
-                    coerced = s in ("true", "1", "yes", "on")
-                elif isinstance(original, int) and not isinstance(original, bool):
-                    try:
-                        coerced = int(str(raw).strip())
-                    except (TypeError, ValueError):
-                        try:
-                            coerced = int(float(str(raw).strip()))
-                        except (TypeError, ValueError):
-                            coerced = original
-                elif isinstance(original, float):
-                    try:
-                        coerced = float(str(raw).strip())
-                    except (TypeError, ValueError):
-                        coerced = original
-                elif original is None:
-                    s = str(raw).strip()
-                    if s == "" or s.lower() == "none":
-                        coerced = None
-                    else:
-                        try:
-                            coerced = int(s)
-                        except ValueError:
-                            try:
-                                coerced = float(s)
-                            except ValueError:
-                                coerced = s
-                else:
-                    coerced = str(raw)
+                coerced = self._coerce(raw, original)
 
             # Walk the dotted path and set the leaf in the deep copy.
             keys = path.split(".")

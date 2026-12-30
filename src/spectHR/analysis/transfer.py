@@ -69,8 +69,8 @@ import numpy as np
 from spectHR.analysis._smoothing import smooth3_triangular as _smooth3
 from spectHR.analysis.bp_metrics import bp_beat_parameters
 from spectHR.analysis.ibi_helpers import event_times_clean
-from spectHR.analysis.profile import _setup_profile_grid
 from spectHR.analysis.psd._carspan import _dft, _make_window, _native_grid
+from spectHR.analysis.sliding import window_grid
 
 __all__ = [
     "BandTransfer",
@@ -648,50 +648,27 @@ def _band_weighted_coherence(
     return float(np.sum(c * p) / B), n_pts
 
 
-def _band_modulus_mean(
-    modulus: np.ndarray,
+def _coherent_band_mean(
+    values: np.ndarray,
     coh: np.ndarray,
     lo: int,
     hi: int,
     min_coh: float,
 ) -> Tuple[float, int]:
-    """Mean modulus where ``coh >= min_coh`` over ``[lo, hi]``.
+    """Mean of *values* over ``[lo, hi]`` where ``coh >= min_coh``, and how
+    many bins that is (``(0.0, 0)`` when none).
 
-    Faithful to ``T_AnaFunctions.pas:Caluculate_ModulusSum()``
-    (lines 963-980).
+    The band modulus and band phase are both this mean: faithful to
+    ``T_AnaFunctions.pas`` ``Caluculate_ModulusSum()`` (lines 963-980) and
+    ``Caluculate_PhaseSum()`` (lines 935-959).
     """
     if lo > hi or lo < 0:
         return 0.0, 0
-    sl_mod = modulus[lo : hi + 1]
-    sl_coh = coh[lo : hi + 1]
-    mask = sl_coh >= min_coh
+    mask = coh[lo : hi + 1] >= min_coh
     n_coh = int(np.sum(mask))
     if n_coh == 0:
         return 0.0, 0
-    return float(np.mean(sl_mod[mask])), n_coh
-
-
-def _band_phase_mean(
-    phase: np.ndarray,
-    coh: np.ndarray,
-    lo: int,
-    hi: int,
-    min_coh: float,
-) -> Tuple[float, int]:
-    """Mean phase where ``coh >= min_coh`` over ``[lo, hi]``.
-
-    Faithful to ``T_AnaFunctions.pas:Caluculate_PhaseSum()``
-    (lines 935-959).
-    """
-    if lo > hi or lo < 0:
-        return 0.0, 0
-    sl_phase = phase[lo : hi + 1]
-    sl_coh = coh[lo : hi + 1]
-    mask = sl_coh >= min_coh
-    n_coh = int(np.sum(mask))
-    if n_coh == 0:
-        return 0.0, 0
-    return float(np.mean(sl_phase[mask])), n_coh
+    return float(np.mean(values[lo : hi + 1][mask])), n_coh
 
 
 # ---------------------------------------------------------------------------
@@ -853,10 +830,10 @@ def compute_transfer(
     cross    = _cross_spectrum(dft_in, dft_ibi, T)
 
     if _smooth:
-        # Profile path: 3-point triangular smoother (Pascal WindowSize=3,
-        # T_AnaFunctions.pas 443-487/519-570).  Not exposed publicly,
-        # compute_transfer_profile passes _smooth=True; single-epoch
-        # callers never need it.
+        # 3-point triangular smoother (Pascal WindowSize=3,
+        # T_AnaFunctions.pas 443-487/519-570).  On by default for single
+        # epochs as well as profiles: the raw single-epoch coherence of one
+        # DFT is identically 1, so it carries no information unsmoothed.
         auto_in  = _smooth3(auto_in)
         auto_ibi = _smooth3(auto_ibi)
         cross    = _smooth3(cross)
@@ -880,11 +857,11 @@ def compute_transfer(
         for name, (low_hz, high_hz) in bands.items():
             lo, hi = _band_slice(low_hz, high_hz, delta_f, n_freqs)
             wt_coh, n_pts  = _band_weighted_coherence(coh, auto_in, lo, hi)
-            bmod,   n_coh  = _band_modulus_mean(mod,     coh, lo, hi, min_coherence)
+            bmod,   n_coh  = _coherent_band_mean(mod,     coh, lo, hi, min_coherence)
             # CARSPAN Phase2 path: Caluculate_PhaseSum on wrapped phase
-            bphs,   _      = _band_phase_mean(phase_w,   coh, lo, hi, min_coherence)
+            bphs,   _      = _coherent_band_mean(phase_w, coh, lo, hi, min_coherence)
             # CARSPAN Phase  path: Caluculate_PhaseSum on unwrapped phase
-            bphs_u, _      = _band_phase_mean(phase_u,   coh, lo, hi, min_coherence)
+            bphs_u, _      = _coherent_band_mean(phase_u, coh, lo, hi, min_coherence)
             band_out[name] = BandTransfer(
                 weighted_coherence=wt_coh,
                 modulus=bmod,
@@ -907,7 +884,7 @@ def compute_transfer(
 
 
 def transfer_summary_scalars(
-    tf_res: "TransferResult",
+    tf_res: TransferResult,
     *,
     min_coherence: float,
     f_max: float,
@@ -955,7 +932,7 @@ def compute_transfer_profile(
     f_max: float = 0.5,
     taper: str = "carspan_index",
     alpha_taper: float = 0.10,
-) -> "TransferProfileResult":
+) -> TransferProfileResult:
     """Sliding-window band-transfer profile (CARSPAN ``RunTransfer`` profile path).
 
     Calls :func:`compute_transfer` with the 3-point triangular spectral
@@ -1024,7 +1001,7 @@ def compute_transfer_profile(
 
     # Validate parameters and build the time axis (delegates to the helper
     # shared with spectHR.analysis.profile.compute_band_power_profile).
-    n_windows, timestamps, t0 = _setup_profile_grid(
+    n_windows, timestamps, t0 = window_grid(
         series, window_s=window_s, step_s=step_s, context="transfer profile",
     )
 
@@ -1048,7 +1025,7 @@ def compute_transfer_profile(
     ncoh_grid  = np.zeros((n_bands, n_windows), dtype=int)
 
     for i in range(n_windows):
-        # Window span; timestamps were pre-filled by _setup_profile_grid.
+        # Window span; timestamps were pre-filled by window_grid.
         win_start = t0 + i * step_s
         win_end   = win_start + window_s
 

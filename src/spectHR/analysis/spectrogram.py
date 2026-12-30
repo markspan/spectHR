@@ -26,11 +26,13 @@ from dataclasses import dataclass, replace
 import numpy as np
 
 from spectHR.analysis.psd._config import _DEFAULT_PSD_METHOD, PsdMethod
-from spectHR.analysis.psd._engine import PSDEngine
-from spectHR.logger import logger
-from spectHR.signal.respiration import mean_breath_frequency_hz
+from spectHR.analysis.sliding import breathing_frequencies, window_psds
 
 __all__ = ["SpectrogramData", "fetch_spectrogram"]
+
+#: The PSD-peak search range for the breathing frequency when no band
+#: follows respiration: the standard HF band (Hz).
+_HF_DEFAULT = (0.15, 0.40)
 
 
 # ---------------------------------------------------------------------------
@@ -90,6 +92,24 @@ class SpectrogramData:
 # ---------------------------------------------------------------------------
 # Main compute function
 # ---------------------------------------------------------------------------
+
+
+def _on_common_grid(psds: list, freqs: np.ndarray) -> np.ndarray:
+    """``(n_freqs, n_windows)`` power, every window on the frequency grid *freqs*.
+
+    A window on another grid (a shorter window at an epoch's tail) is
+    interpolated onto it; bins outside its own range, and windows without a
+    spectrum, are NaN.
+    """
+    grid = np.full((freqs.size, len(psds)), np.nan, dtype=np.float64)
+    for i, psd in enumerate(psds):
+        if psd is None or psd.freqs.size == 0:
+            continue
+        if np.array_equal(psd.freqs, freqs):
+            grid[:, i] = psd.power
+        else:
+            grid[:, i] = np.interp(freqs, psd.freqs, psd.power, left=np.nan, right=np.nan)
+    return grid
 
 
 def fetch_spectrogram(
@@ -191,123 +211,33 @@ def fetch_spectrogram(
         if n_windows < 1:
             return replace(empty, error="No window fits in epoch")
 
-        # ---- respiration setup (mirrors profile.py exactly) ----------
-        # The breath phases are supplied by the caller (the epoch's INH/EXH
-        # Intervals); each window is sliced from them inside the loop.
-        rsp_series = rsp_phases
+        # Each window's breathing frequency: from the respiration phases
+        # (when chosen and loaded), else the PSD peak inside the first
+        # respiration-following band (standard HF when there is none).
+        hf = next((band for band in method.bands.values() if band.respiration_band), None)
+        peak_range = (hf.low, hf.high) if hf is not None else _HF_DEFAULT
+        starts = t0 + np.arange(n_windows) * step_s
+        psds = window_psds(series, starts, window_s, per_window_method, smooth=False)
+        resp_freqs = breathing_frequencies(
+            psds, starts, window_s, peak_range,
+            rsp_phases if adaptive_source == "respiration_channel" else None)
 
-        # PSD-peak fallback search range: use the first band whose
-        # respiration_band flag is set, else fall back to standard HF.
-        _HF_LOW_DEFAULT  = 0.15   # Hz, standard HF lower edge
-        _HF_HIGH_DEFAULT = 0.40   # Hz, standard HF upper edge
-        resp_band_low  = _HF_LOW_DEFAULT
-        resp_band_high = _HF_HIGH_DEFAULT
-        for _band in method.bands.values():
-            if _band.respiration_band:
-                resp_band_low  = _band.low
-                resp_band_high = _band.high
-                break
-
-        # ---- window loop ---------------------------------------------
-        common_freqs: np.ndarray | None = None
-        psd_cache:    dict[int, object] = {}    # window index -> PSDResult
-        method_label = ""
-        unit         = ""
-        resp_freqs_arr = np.full(n_windows, np.nan, dtype=np.float64)
-
-        for i in range(n_windows):
-            win_start = t0 + i * step_s
-            win_end   = win_start + window_s
-            win_view  = series.window(win_start, win_end)
-
-            # Four beats is the minimum the PSD engine will accept.
-            if win_view.times.size < 4:
-                continue
-
-            try:
-                psd_result = PSDEngine(win_view).for_band_power(per_window_method)
-            except Exception as exc:
-                logger.debug("Spectrogram: window %d skipped, %s", i, exc)
-                continue
-
-            psd_cache[i] = psd_result
-
-            # The first successful window defines the reference grid.
-            if common_freqs is None and psd_result.freqs.size:
-                common_freqs = psd_result.freqs.copy()
-                method_label = psd_result.method or ""
-                unit         = psd_result.unit   or ""
-
-            # ---- Stage 1: RSP channel --------------------------------
-            # Only attempted when the caller requested "respiration_channel"
-            # and a series is actually loaded.
-            if adaptive_source == "respiration_channel" and rsp_series is not None:
-                try:
-                    rsp_view = rsp_series.window(win_start, win_end)
-                    rf = mean_breath_frequency_hz(rsp_view)
-                    if rf is not None:
-                        resp_freqs_arr[i] = float(rf)
-                except Exception as exc:
-                    logger.debug(
-                        "Spectrogram: resp-freq RSP stage failed for window %d, %s",
-                        i, exc,
-                    )
-
-            # ---- Stage 2: PSD peak fallback --------------------------
-            # Always runs when adaptive_source == "psd_peak".
-            # Also runs as a fallback when Stage 1 left this window NaN.
-            if not np.isfinite(resp_freqs_arr[i]) and psd_result.freqs.size:
-                mask = (
-                    (psd_result.freqs >= resp_band_low)
-                    & (psd_result.freqs <= resp_band_high)
-                )
-                if mask.any():
-                    peak_idx = int(np.argmax(psd_result.power[mask]))
-                    resp_freqs_arr[i] = float(psd_result.freqs[mask][peak_idx])
-
-        # ---- assemble the output grid --------------------------------
-        if common_freqs is None or common_freqs.size == 0:
+        # The first window with a spectrum defines the common frequency grid.
+        first = next((psd for psd in psds if psd is not None and psd.freqs.size), None)
+        if first is None:
             return replace(empty, error="No spectra could be computed")
-
-        n_freqs = common_freqs.size
-        grid    = np.full((n_freqs, n_windows), np.nan, dtype=np.float64)
-
-        for i, psd_result in psd_cache.items():
-            if psd_result.freqs.size == 0:
-                continue
-            if np.array_equal(psd_result.freqs, common_freqs):
-                # Fast path: grids are identical, direct assignment.
-                grid[:, i] = psd_result.power
-            else:
-                # Slow path: interpolate onto the common grid.
-                # Bins outside the window's native range become NaN
-                # so the grid boundary stays clean.
-                grid[:, i] = np.interp(
-                    common_freqs, psd_result.freqs, psd_result.power,
-                    left=np.nan, right=np.nan,
-                )
-
-        # Window-centre timestamps (absolute seconds).
-        timestamps = np.array(
-            [t0 + i * step_s + window_s / 2.0 for i in range(n_windows)],
-            dtype=np.float64,
-        )
-
-        # Only carry resp_freqs if at least one window yielded a value.
-        resp_freqs: np.ndarray | None = (
-            resp_freqs_arr if np.any(np.isfinite(resp_freqs_arr)) else None
-        )
 
         return SpectrogramData(
             label=label,
-            timestamps=timestamps,
-            freqs=common_freqs,
-            power_grid=grid,
-            unit=unit,
-            method=method_label,
+            timestamps=starts + window_s / 2.0,          # window centres (s)
+            freqs=first.freqs.copy(),
+            power_grid=_on_common_grid(psds, first.freqs),
+            unit=first.unit or "",
+            method=first.method or "",
             window_s=window_s,
             step_s=step_s,
-            resp_freqs=resp_freqs,
+            # Only carried when at least one window yielded a value.
+            resp_freqs=resp_freqs if np.isfinite(resp_freqs).any() else None,
         )
 
     except Exception as exc:

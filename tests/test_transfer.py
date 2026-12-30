@@ -29,8 +29,8 @@ import numpy as np
 import pytest
 
 from conftest import make_cs, make_spectral_cs
-from spectHR.analysis.profile import _setup_profile_grid
 from spectHR.analysis.psd._carspan import _dft
+from spectHR.analysis.sliding import window_grid
 from spectHR.analysis.transfer import (
     INPUT_SIGNALS,
     BandTransfer,
@@ -175,7 +175,7 @@ class TestComputeDftDelegatesToCarspan:
 
 
 # ===========================================================================
-# _setup_profile_grid validation contract (shared with profile.py)
+# window_grid validation contract (shared with profile.py)
 # ===========================================================================
 
 
@@ -195,7 +195,7 @@ class TestSetupProfileGrid:
 
     def test_returns_n_windows_timestamps_t0(self):
         s = self._series(n_beats=200)        # ~159 s of beats
-        n, ts, t0 = _setup_profile_grid(s, window_s=40.0, step_s=10.0)
+        n, ts, t0 = window_grid(s, window_s=40.0, step_s=10.0)
         # n_windows = floor((duration - W) / S) + 1
         duration = float(s.times[-1] - s.times[0])
         assert n == int((duration - 40.0) / 10.0) + 1
@@ -207,28 +207,28 @@ class TestSetupProfileGrid:
     def test_step_not_smaller_than_window_raises(self):
         s = self._series()
         with pytest.raises(ValueError, match="strictly smaller"):
-            _setup_profile_grid(s, window_s=30.0, step_s=30.0)
+            window_grid(s, window_s=30.0, step_s=30.0)
 
     def test_nonpositive_raises(self):
         s = self._series()
         with pytest.raises(ValueError, match="must both be > 0"):
-            _setup_profile_grid(s, window_s=0.0, step_s=5.0)
+            window_grid(s, window_s=0.0, step_s=5.0)
         with pytest.raises(ValueError, match="must both be > 0"):
-            _setup_profile_grid(s, window_s=30.0, step_s=-1.0)
+            window_grid(s, window_s=30.0, step_s=-1.0)
 
     def test_too_few_rpeaks_raises_with_context_label(self):
         # Pass a context label so the error message points the user at
         # the right pipeline.
         s = self._series(n_beats=1)
         with pytest.raises(ValueError, match="transfer profile"):
-            _setup_profile_grid(
+            window_grid(
                 s, window_s=30.0, step_s=5.0, context="transfer profile",
             )
 
     def test_view_shorter_than_window_raises(self):
         s = self._series(n_beats=10)         # ~7 s of beats
         with pytest.raises(ValueError, match="too short"):
-            _setup_profile_grid(s, window_s=60.0, step_s=5.0)
+            window_grid(s, window_s=60.0, step_s=5.0)
 
 
 # ===========================================================================
@@ -436,7 +436,7 @@ class TestComputeTransferProfile:
 
     def test_validation_delegated_to_setup_helper(self):
         """Step / window validation now flows through
-        ``_setup_profile_grid`` - confirm the same error messages reach
+        ``window_grid`` - confirm the same error messages reach
         the user from this entry point."""
         cs = make_spectral_cs(0.25, duration_s=200.0)
         rsp = _coupled_respiration(cs.times)

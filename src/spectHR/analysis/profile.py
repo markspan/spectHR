@@ -14,16 +14,10 @@ compute_band_power_profile(series, *, window_s, step_s, ...) -> ProfileResult
 from __future__ import annotations
 
 from dataclasses import replace
-from typing import Optional, Tuple
+from typing import Optional
 
 import numpy as np
 
-from spectHR.analysis._smoothing import (
-    smooth3 as _ma3,  # CARSPAN MAW kernel (T_AnaFunctions.pas:595-643)
-)
-from spectHR.analysis._smoothing import (
-    smooth3_triangular as _tri3,  # AutoSpectrum WindowSize=3 smoother
-)
 from spectHR.analysis.psd._band_power import band_power_rectangular
 from spectHR.analysis.psd._config import (
     _DEFAULT_PSD_METHOD,
@@ -31,10 +25,14 @@ from spectHR.analysis.psd._config import (
     respiration_max,
     respiration_min,
 )
-from spectHR.analysis.psd._engine import PSDEngine
 from spectHR.analysis.psd._utils import ProfileResult
+from spectHR.analysis.sliding import (
+    breathing_frequencies,
+    smoothed_ignoring_nan,
+    window_grid,
+    window_psds,
+)
 from spectHR.logger import logger
-from spectHR.signal.respiration import mean_breath_frequency_hz
 
 __all__ = [
     "compute_band_power_profile",
@@ -157,75 +155,24 @@ def _strip_hz(unit_str: str) -> str:
     return raw
 
 
-def _setup_profile_grid(
-    series,
-    *,
-    window_s: float,
-    step_s: float,
-    context: str = "profile",
-) -> Tuple[int, np.ndarray, float]:
-    """Validate sliding-window parameters and build the window time-axis.
-
-    Shared by :func:`compute_band_power_profile` and
-    :func:`spectHR.analysis.transfer.compute_transfer_profile` so both
-    pipelines enumerate windows on exactly the same arithmetic - the
-    Delphi ``GetNrOfProfiles`` / ``GetProfileData`` rules
-    (``T_AnaFunctions.pas`` 1115, 1153).
-
-    Parameters
-    ----------
-    series : series-like
-        Series exposing ``.times`` (sorted seconds).
-    window_s, step_s : float
-        Sliding-window length and step in seconds.  ``step_s`` must be
-        strictly smaller than ``window_s`` so consecutive windows overlap.
-    context : str
-        Label used in error messages (e.g. ``"transfer profile"``) so the
-        ValueError points the user at the right pipeline.
-
-    Returns
-    -------
-    n_windows : int
-        ``N = floor((T - W) / S) + 1`` where ``T = times[-1] - times[0]``.
-    timestamps : (n_windows,) ndarray
-        Window-centre times in seconds - pre-filled so callers can leave
-        empty-window NaN cells without losing their time-axis entry.
-    t0 : float
-        Time of the first R-peak; window ``i`` spans
-        ``[t0 + i * step_s,  t0 + i * step_s + window_s]``.
-
-    Raises
-    ------
-    ValueError
-        On non-positive parameters, ``step_s >= window_s``, a sub-2-peak
-        series, or a series shorter than one window.
-    """
-    if window_s <= 0 or step_s <= 0:
-        raise ValueError(
-            f"window_s and step_s must both be > 0 "
-            f"(got window_s={window_s}, step_s={step_s})."
-        )
-    if step_s >= window_s:
-        raise ValueError(
-            f"step_s ({step_s}) must be strictly smaller than "
-            f"window_s ({window_s}) so the windows overlap."
-        )
-    if series.times.size < 2:
-        raise ValueError(f"Need at least 2 R-peaks for a {context}.")
-
-    t0       = float(series.times[0])
-    t_end    = float(series.times[-1])
-    duration = t_end - t0
-    if duration < window_s:
-        raise ValueError(
-            f"View too short ({duration:.1f}s) for window={window_s}s."
-        )
-    n_windows  = int((duration - window_s) / step_s) + 1
-    # Window centres t_i^c = t0 + i*step_s + W/2 (Delphi GetProfileData,
-    # T_AnaFunctions.pas:1115). Pre-filled so windows that hit the < 4
-    # R-peak gate still get a correct time-axis entry.
-    timestamps = t0 + np.arange(n_windows) * step_s + window_s / 2.0
-    return n_windows, timestamps, t0
+def _band_power_grid(psds, bands, resp_freqs: np.ndarray | None) -> np.ndarray:
+    """``(n_bands, n_windows)`` band powers; an adaptive band follows the
+    window's breathing frequency when one was found, else its default edges."""
+    grid = np.full((len(bands), len(psds)), np.nan, dtype=np.float64)
+    for i, psd in enumerate(psds):
+        if psd is None:
+            continue
+        breath = resp_freqs[i] if resp_freqs is not None else np.nan
+        top = float(psd.freqs[-1]) if psd.freqs.size else float("inf")
+        for b, band in enumerate(bands):
+            if band.respiration_band and np.isfinite(breath):
+                lo = respiration_min(band, float(breath), top)
+                hi = respiration_max(band, float(breath), top)
+            else:
+                lo, hi = band.low, band.high
+            if hi > lo:
+                grid[b, i] = band_power_rectangular(psd.freqs, psd.power, lo, hi)
+    return grid
 
 
 # ---------------------------------------------------------------------------
@@ -279,7 +226,7 @@ def compute_band_power_profile(
     """
     # Validate parameters and build the time axis (delegates to the helper
     # shared with spectHR.analysis.transfer.compute_transfer_profile).
-    n_windows, timestamps, t0 = _setup_profile_grid(
+    n_windows, timestamps, t0 = window_grid(
         series, window_s=window_s, step_s=step_s, context="profile",
     )
 
@@ -297,144 +244,32 @@ def compute_band_power_profile(
                        resample_to_display_grid=True),
     )
 
-    band_names = list(method.bands.keys())
-    bands_list = list(method.bands.items())
-    n_bands    = len(band_names)
-    grid       = np.full((n_bands, n_windows), np.nan, dtype=np.float64)
-
-    has_adaptive_band = any(b.respiration_band for _, b in bands_list)
-    resp_freqs: "np.ndarray | None" = (
-        np.full(n_windows, np.nan, dtype=np.float64)
-        if has_adaptive_band else None
-    )
-
-    # Respiration phases are supplied explicitly by the caller.
-    rsp_series = rsp_phases
-
-    if (
-        has_adaptive_band
-        and adaptive_source == "respiration_channel"
-        and rsp_series is None
-    ):
+    bands = list(method.bands.values())
+    adaptive = next((band for band in bands if band.respiration_band), None)
+    if adaptive is not None and adaptive_source == "respiration_channel" and rsp_phases is None:
         logger.warning(
             "compute_band_power_profile: adaptive_source='respiration_channel' "
             "but no respiration channel is loaded in this dataset. "
             "Falling back to psd_peak for every window."
         )
 
-    unit = ""
+    starts = t0 + np.arange(n_windows) * step_s
+    psds = window_psds(series, starts, window_s, profile_method, smooth=True)
+    unit = next((_strip_hz(psd.unit) for psd in psds if psd is not None), "")
 
-    if has_adaptive_band:
-        # Phase A: collect per-window resp_freqs and cache PSDs.
-        psd_cache: list = [None] * n_windows
+    resp_freqs = None
+    if adaptive is not None:
+        resp_freqs = breathing_frequencies(
+            psds, starts, window_s, (adaptive.low, adaptive.high),
+            rsp_phases if adaptive_source == "respiration_channel" else None,
+            from_psd_peak=adaptive_source in ("respiration_channel", "psd_peak"))
+        if smooth_breath_freq:
+            resp_freqs = smoothed_ignoring_nan(resp_freqs)
 
-        for i in range(n_windows):
-            # Window span; timestamps were pre-filled by _setup_profile_grid.
-            win_start = t0 + i * step_s
-            win_end   = win_start + window_s
-            win_view  = series.window(win_start, win_end)
-            if win_view.times.size < 4:
-                continue
-            try:
-                psd_result = PSDEngine(win_view).for_band_power(profile_method)
-            except Exception:
-                continue
-            # CARSPAN AutoSpectrum applies a WindowSize=3 triangular smoother
-            # inside the DFT loop for profiles, affecting band integration.
-            psd_result = replace(psd_result, power=_tri3(psd_result.power))
-            psd_cache[i] = psd_result
-            if not unit:
-                unit = _strip_hz(psd_result.unit)
-
-            if adaptive_source == "respiration_channel" and rsp_series is not None:
-                rsp_view = rsp_series.window(win_start, win_end)
-                rf = mean_breath_frequency_hz(rsp_view)
-                if rf is not None and resp_freqs is not None:
-                    resp_freqs[i] = rf
-
-            # Fall back to psd_peak if respiration_channel yielded nothing.
-            use_psd_peak = adaptive_source == "psd_peak" or (
-                adaptive_source == "respiration_channel"
-                and resp_freqs is not None
-                and not np.isfinite(resp_freqs[i])
-            )
-            if use_psd_peak:
-                for _, band in bands_list:
-                    if band.respiration_band:
-                        mask = (
-                            (psd_result.freqs >= band.low)
-                            & (psd_result.freqs <= band.high)
-                        )
-                        if mask.any() and resp_freqs is not None:
-                            peak_idx = int(np.argmax(psd_result.power[mask]))
-                            resp_freqs[i] = float(psd_result.freqs[mask][peak_idx])
-                        break  # only one adaptive band at a time
-
-        # Phase B: optionally smooth the breathing-frequency sequence.
-        if smooth_breath_freq and resp_freqs is not None:
-            finite_mask = np.isfinite(resp_freqs)
-            if finite_mask.any():
-                rf_clean = np.where(finite_mask, resp_freqs, 0.0)
-                smoothed = _ma3(rf_clean)
-                smoothed[~finite_mask] = np.nan
-                resp_freqs[:] = smoothed
-
-        # Phase C: band power from cached PSDs + (smoothed) freqs.
-        for i in range(n_windows):
-            psd_result = psd_cache[i]
-            if psd_result is None:
-                continue
-            resp_freq_max = (
-                float(psd_result.freqs[-1])
-                if psd_result.freqs.size else float("inf")
-            )
-            window_resp_freq: "float | None" = (
-                float(resp_freqs[i])
-                if (resp_freqs is not None and np.isfinite(resp_freqs[i]))
-                else None
-            )
-
-            for b, (name, band) in enumerate(bands_list):
-                if band.respiration_band and window_resp_freq is not None:
-                    lo = respiration_min(band, window_resp_freq, resp_freq_max)
-                    hi = respiration_max(band, window_resp_freq, resp_freq_max)
-                else:
-                    lo, hi = band.low, band.high
-                if hi <= lo:
-                    continue
-                grid[b, i] = band_power_rectangular(
-                    psd_result.freqs, psd_result.power, lo, hi
-                )
-
-    else:
-        # Single-pass: no adaptive bands, no PSD caching needed.
-        for i in range(n_windows):
-            # Window span; timestamps were pre-filled by _setup_profile_grid.
-            win_start = t0 + i * step_s
-            win_end   = win_start + window_s
-            win_view  = series.window(win_start, win_end)
-            if win_view.times.size < 4:
-                continue
-            try:
-                psd_result = PSDEngine(win_view).for_band_power(profile_method)
-            except Exception:
-                continue
-            psd_result = replace(psd_result, power=_tri3(psd_result.power))
-
-            for b, (name, band) in enumerate(bands_list):
-                lo, hi = band.low, band.high
-                if hi <= lo:
-                    continue
-                grid[b, i] = band_power_rectangular(
-                    psd_result.freqs, psd_result.power, lo, hi
-                )
-
-            if not unit:
-                unit = _strip_hz(psd_result.unit)
-
+    grid = _band_power_grid(psds, bands, resp_freqs)
     return ProfileResult(
         timestamps=timestamps,
-        band_names=band_names,
+        band_names=list(method.bands),
         band_power=grid,
         unit=unit,
         method=method.algorithm,

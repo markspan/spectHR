@@ -91,17 +91,17 @@ except ValueError:
 
 s = session_with_peaks([0.0, 1.0, 2.0])
 c = RTopController(s)
-c.add_no_classify(0.5)
+c.add(0.5)
 assert list(c.times) == [0.0, 0.5, 1.0, 2.0]
 assert list(s.events["hrv"].times) == [0.0, 0.5, 1.0, 2.0]
 assert s.events["hrv"].times.flags.writeable is False
 
 c = RTopController(session_with_peaks([0.0, 1.0, 2.0, 3.0]))
-c.move_no_classify(1.0, 2.5)
+c.move(1.0, 2.5)
 assert list(c.times) == [0.0, 2.0, 2.5, 3.0]
 
 c = RTopController(session_with_peaks([0.0, 1.0, 2.0]))
-c.delete_no_classify(1.1)
+c.delete(1.1)
 assert list(c.times) == [0.0, 2.0]
 
 c = RTopController(session_with_peaks([0.0, 1.0, 2.0]))
@@ -133,7 +133,7 @@ assert c.prev_non_normal(1.0) is None
 s = session_with_peaks([0.0, 1.0, 2.0])
 c = RTopController(s)
 before = s.events["hrv"]
-c.add_no_classify(1.5)
+c.add(1.5)
 after = s.events["hrv"]
 assert after is not before and after.times.size == 4
 

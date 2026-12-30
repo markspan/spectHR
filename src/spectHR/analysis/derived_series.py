@@ -24,7 +24,7 @@ __all__ = ["heart_rate_series", "poincare_pairs", "poincare_points",
            "PoincareDescriptors", "poincare_descriptors"]
 
 
-def heart_rate_series(events) -> "tuple[np.ndarray, np.ndarray]":
+def heart_rate_series(events) -> tuple[np.ndarray, np.ndarray]:
     """Instantaneous heart rate over time, in beats per minute.
 
     Parameters
@@ -46,7 +46,7 @@ def heart_rate_series(events) -> "tuple[np.ndarray, np.ndarray]":
     return times_s, 60000.0 / ibi_ms
 
 
-def poincare_pairs(events) -> "tuple[np.ndarray, np.ndarray]":
+def poincare_pairs(events) -> tuple[np.ndarray, np.ndarray]:
     """Consecutive IBI pairs ``(ibi_n, ibi_n+1)`` in ms, for a Poincaré plot.
 
     Only *temporally adjacent* valid intervals are paired, an artefact or
@@ -68,7 +68,7 @@ def poincare_pairs(events) -> "tuple[np.ndarray, np.ndarray]":
     return x, y
 
 
-def poincare_points(events) -> "tuple[np.ndarray, np.ndarray, np.ndarray]":
+def poincare_points(events) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Like :func:`poincare_pairs`, but also return the beat time of each pair.
 
     Returns
@@ -95,7 +95,7 @@ class PoincareDescriptors:
     cy: float
 
 
-def poincare_descriptors(events) -> "PoincareDescriptors | None":
+def poincare_descriptors(events) -> PoincareDescriptors | None:
     """Return :class:`PoincareDescriptors` for the Poincaré cloud, or ``None``.
 
     SD1/SD2 are the Results-table values (see

@@ -337,28 +337,6 @@ class Intervals:
 
     # --- factory ---
 
-    @classmethod
-    def detect_breath_phases(
-        cls,
-        signal: Samples,
-        events: Events,
-        *,
-        smooth_window: int = 5,
-    ) -> Intervals:
-        """Detect INH/EXH phases from a respiration *signal*.
-
-        Uses the existing ``RespirationSeries`` detector.  *events* is the
-        beat series used to set epoch boundaries for per-epoch segmentation.
-        """
-        from spectHR.signal.respiration import segment_respiration
-
-        starts, ends, labels = segment_respiration(signal, smoothing_window=smooth_window)
-        return cls(
-            starts=np.asarray(starts, dtype=np.float64),
-            ends=np.asarray(ends,     dtype=np.float64),
-            labels=np.asarray(labels, dtype=object),
-        )
-
     # --- zero-copy windowing and filtering ---
 
     def window(self, start: float, end: float) -> Intervals:

@@ -167,6 +167,7 @@ falling back to respiration when no BP channel is present.
 | [`ibi_helpers.py`](ibi_helpers.py) | artefact-aware IBI cleaning / successive-difference helpers |
 | [`_beat_sampling.py`](_beat_sampling.py) | shared waveform-at-R-peak sampling helpers (BP + respiration) |
 | [`psd/`](psd/) | registered PSD estimators (CARSPAN, CARSPAN strict, Welch, Lomb–Scargle, Burg AR) + band-power integration |
+| [`sliding.py`](sliding.py) | the sliding-window steps the next three share: the window grid (CARSPAN `GetNrOfProfiles`), per-window spectra, per-window breathing frequency |
 | [`profile.py`](profile.py) | sliding-window band-power profiles (Profiles dock) |
 | [`spectrogram.py`](spectrogram.py) | time-frequency spectrogram (Spectrogram dock) |
 | [`transfer.py`](transfer.py) | input→HR transfer-function and transfer-profile computation |

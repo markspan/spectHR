@@ -122,7 +122,7 @@ MENUS: tuple[tuple[str, tuple[str, ...]], ...] = (
 )
 
 
-def build_commands(window: "MainWindow") -> None:
+def build_commands(window: MainWindow) -> None:
     """Create *window*'s actions, menu bar and ribbon.
 
     Stores on *window*:
@@ -155,7 +155,7 @@ def build_commands(window: "MainWindow") -> None:
 # ---------------------------------------------------------------------------
 
 
-def _prepare_dock_actions(window: "MainWindow") -> dict:
+def _prepare_dock_actions(window: MainWindow) -> dict:
     """Give each dock's toggle action its label, ribbon label and icon."""
     actions = {}
     for obj_name, label in VIEW_LABELS.items():
@@ -173,7 +173,7 @@ def _prepare_dock_actions(window: "MainWindow") -> dict:
     return actions
 
 
-def _resolve(window: "MainWindow", item: str):
+def _resolve(window: MainWindow, item: str):
     """The ``QAction`` behind a layout *item* (an action key or a dock name)."""
     if item in window._actions:
         return window._actions[item]
@@ -187,7 +187,7 @@ def _resolve(window: "MainWindow", item: str):
 # ---------------------------------------------------------------------------
 
 
-def _build_menus(window: "MainWindow", layout_menu: QMenu) -> None:
+def _build_menus(window: MainWindow, layout_menu: QMenu) -> None:
     layout_menu.setIcon(load_icon(Icon.LAYOUT))
     bar = window.menuBar()
     for title, items in MENUS:
@@ -209,7 +209,7 @@ def _build_menus(window: "MainWindow", layout_menu: QMenu) -> None:
 # ---------------------------------------------------------------------------
 
 
-def _build_ribbon(window: "MainWindow", layout_menu: QMenu) -> Ribbon:
+def _build_ribbon(window: MainWindow, layout_menu: QMenu) -> Ribbon:
     """Build the ribbon from :data:`RIBBON` inside a fixed, top toolbar."""
     ribbon = Ribbon()
     for tab in RIBBON:

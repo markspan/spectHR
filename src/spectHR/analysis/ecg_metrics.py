@@ -639,11 +639,8 @@ def band_rel(ctx) -> dict[str, float]:
     for name, spec in method.bands.items():
         if name == "FullRange":
             continue
-        try:
-            powers[name] = float(band_power_rectangular(
-                psd_res.freqs, psd_res.power, spec.low, spec.high))
-        except Exception:
-            pass
+        powers[name] = float(band_power_rectangular(
+            psd_res.freqs, psd_res.power, spec.low, spec.high))
     total = sum(p for p in powers.values() if np.isfinite(p))
     if total <= 0:
         return out

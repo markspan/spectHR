@@ -52,7 +52,7 @@ class HRModel(TimelineModel):
     inhale: list[tuple[float, float]]   # (start, end) inhalation windows (s)
 
     @classmethod
-    def build(cls, session: Session, config=None) -> "HRModel":
+    def build(cls, session: Session, config=None) -> HRModel:
         hrv = session.events.get("hrv")
         if hrv is not None:
             times, hr = heart_rate_series(hrv)

@@ -74,9 +74,9 @@ class ProfileResult:
 
 def _chi2_ci(
     power: np.ndarray,
-    dof: "float | np.ndarray",
+    dof: float | np.ndarray,
     alpha: float,
-) -> "tuple[np.ndarray, np.ndarray]":
+) -> tuple[np.ndarray, np.ndarray]:
     """Chi-squared confidence interval for a PSD estimate."""
     if alpha <= 0:
         return np.zeros_like(power), np.full_like(power, np.inf)

@@ -74,7 +74,7 @@ assert poin._table.rowCount() == len(session.epochs)
 
 # Add a beat to hrv, then refresh: the cloud must change.
 from spectUI.widgets.prep.rtop_controller import RTopController
-RTopController(session).add_no_classify(3.33)
+RTopController(session).add(3.33)
 poin.refresh()
 n_pts1 = sum(sc.get_offsets().shape[0] for sc in poin._scatters.values())
 assert n_pts1 == n_pts0 + 1                             # one more pair

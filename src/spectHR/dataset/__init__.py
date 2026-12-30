@@ -19,8 +19,22 @@ is their single home.
 """
 from pathlib import Path
 
-from spectHR.dataset.loaders import load, register_loader
-from spectHR.dataset.preprocessing import PIPELINE, preprocess
+from spectHR.dataset.loaders import load, loader_for, register_loader
+from spectHR.dataset.preprocessing import (
+    PIPELINE,
+    apply_beat_detection,
+    apply_ecg_polarity,
+    preprocess,
+    recompute_breath_phases,
+)
+from spectHR.dataset.signals import (
+    AUTO,
+    ROLES,
+    SignalSelection,
+    apply_signal_selection,
+    channel_names,
+    signal_choices,
+)
 from spectHR.session import (
     AnalysisConfig,
     Epoch,
@@ -77,12 +91,6 @@ def reselect_signals(session: Session, selection, params=None) -> Session:
     polarity, beats are detected when the new source has none yet, and the
     breath phases follow a change of beats or respiration.
     """
-    from spectHR.dataset.preprocessing import (
-        apply_beat_detection,
-        apply_ecg_polarity,
-        recompute_breath_phases,
-    )
-    from spectHR.dataset.signals import apply_signal_selection
 
     before = dict(session.signal_map)
     adopt = None if not before else "file"
@@ -104,8 +112,6 @@ def recording_channels(path: str | Path) -> list[str]:
     Read from the header when the format's loader says how (BrainVision),
     else by loading the file.
     """
-    from spectHR.dataset.loaders import loader_for
-    from spectHR.dataset.signals import channel_names
 
     spec = loader_for(path)
     if spec is not None and spec.channels is not None:
@@ -116,7 +122,6 @@ def recording_channels(path: str | Path) -> list[str]:
 def recording_choices(path: str | Path):
     """What the recording at *path* offers each signal role
     (:class:`~spectHR.dataset.signals.SignalChoices`), from the file itself."""
-    from spectHR.dataset.signals import signal_choices
 
     return signal_choices(load(path), recording_channels(path))
 
@@ -125,7 +130,6 @@ def _extra_channels(selection) -> tuple[str, ...]:
     """Channels a selection names explicitly (a loader may read only those)."""
     if selection is None:
         return ()
-    from spectHR.dataset.signals import AUTO, ROLES
     return tuple(c for r in ROLES if (c := selection.choice(r)) not in (AUTO, ""))
 
 
@@ -152,7 +156,6 @@ def load_recording(path: str | Path, params=None, *,
     *params* is a :class:`~spectHR.config.WorkspaceView`, a workspace
     ``dict`` or ``None`` for the defaults.
     """
-    from spectHR.dataset.signals import SignalSelection, apply_signal_selection
 
     path = Path(path)
     if cache_dir is not None:

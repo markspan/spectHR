@@ -81,12 +81,9 @@ class TimelineView(QWidget):
     viewChanged
         Emitted after the visible window changes, so the coordinator can
         keep sibling timeline docks scrolling together.
-    epoch_request(str)
-        Emitted to ask the host to switch the globally active epoch.
     """
 
     viewChanged = Signal()
-    epoch_request = Signal(str)
 
     # Main-panel : overview height ratio.
     MAIN_OVERVIEW_RATIO: tuple[int, int] = (5, 1)
@@ -160,19 +157,6 @@ class TimelineView(QWidget):
         """
         self._config = config
 
-    def set_epoch(self, name: str) -> None:
-        """Scroll the window to the time range of epoch *name* (no-op if unknown)."""
-        m = self._model
-        if m is None:
-            return
-        ep = m.session.epochs.get(name)
-        if ep is None:
-            return
-        m.window.x_min, m.window.x_max = m.navigator.constrain(
-            float(ep.start), float(ep.end)
-        )
-        self._schedule_redraw()
-
     def refresh(self) -> None:
         """Rebuild derived data from the (possibly edited) session and repaint.
 
@@ -191,7 +175,7 @@ class TimelineView(QWidget):
         self._draw_overview_static()
         self.redraw()
 
-    def current_window(self) -> "tuple[float, float] | None":
+    def current_window(self) -> tuple[float, float] | None:
         """The visible ``(x_min, x_max)``, or ``None`` when nothing is loaded."""
         m = self._model
         return (m.window.x_min, m.window.x_max) if m is not None else None
@@ -216,7 +200,7 @@ class TimelineView(QWidget):
         """Paint the main panel into ``self.ax_main``.  Must be overridden."""
         raise NotImplementedError
 
-    def _overview_data(self) -> "tuple[np.ndarray, np.ndarray] | None":
+    def _overview_data(self) -> tuple[np.ndarray, np.ndarray] | None:
         """Return the full-recording ``(times, values)`` for the overview trace."""
         return None
 
@@ -239,11 +223,11 @@ class TimelineView(QWidget):
     def _on_key(self, event) -> None:
         """Key press on the canvas (default no-op)."""
 
-    def _next_target(self, after: float) -> "float | None":
+    def _next_target(self, after: float) -> float | None:
         """Time for the 'next' nav button to centre on (default: none)."""
         return None
 
-    def _prev_target(self, before: float) -> "float | None":
+    def _prev_target(self, before: float) -> float | None:
         """Time for the 'previous' nav button to centre on (default: none)."""
         return None
 

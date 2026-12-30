@@ -51,6 +51,7 @@ from spectUI.common import (
     build_epoch_grid,
     wire_y_zoom_shortcuts,
 )
+from spectUI.dock_protocol import SessionDock
 from spectUI.plot_worker import DockScheduler
 from spectUI.theme import PALETTE, SIGNALS
 from spectUI.theme.mpl_style import style_title_chip
@@ -61,7 +62,7 @@ _MIN_TILE_PX = 170
 _TILE_PAD_IN = 2.0 / 72.0
 
 
-class EpochGridView(QWidget):
+class EpochGridView(SessionDock, QWidget):
     """Scrollable one-tile-per-epoch dock with background per-epoch compute."""
 
     #: Stable scheduler key (override per dock so generations don't collide).
@@ -87,8 +88,6 @@ class EpochGridView(QWidget):
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        self._session: Session | None = None
-        self._config = None
         self._scheduler = DockScheduler()
         self._scheduler.on_busy(lambda: QApplication.setOverrideCursor(Qt.WaitCursor))
         self._scheduler.on_idle(lambda: QApplication.restoreOverrideCursor())
@@ -143,20 +142,6 @@ class EpochGridView(QWidget):
     # Dock contract
     # ------------------------------------------------------------------
 
-    def set_session(self, session: Session, config=None) -> None:
-        self._session = session
-        self._config = config
-        self.setVisible(True)
-        self.refresh()
-
-    def apply_config(self, config) -> None:
-        """Adopt new analysis parameters without reloading the session.
-
-        Called for a parameter-only change; the coordinator then refreshes the
-        parameter-dependent docks separately, so this only stores the config.
-        """
-        self._config = config
-
     def is_busy(self) -> bool:
         """True while the per-epoch tiles are still computing on the pool.
 
@@ -165,9 +150,6 @@ class EpochGridView(QWidget):
         compute has delivered and ``_build_grid`` has run).
         """
         return self._scheduler.is_busy()
-
-    def set_epoch(self, name: str) -> None:  # noqa: ARG002, grid shows all epochs
-        """No-op: the grid always shows every active epoch."""
 
     def refresh(self) -> None:
         """Recompute every active epoch's result on a pool thread, then re-grid."""

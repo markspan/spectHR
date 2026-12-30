@@ -32,7 +32,8 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from spectHR.session._core import Events, Intervals, Samples  # noqa: F401 (re-used in methods)
+from spectHR.logger import logger
+from spectHR.session._core import Events, Intervals, Samples
 
 if TYPE_CHECKING:
     from spectHR.analysis.psd._config import PsdMethod
@@ -53,9 +54,6 @@ class Epoch:
     @property
     def duration(self) -> float:
         return self.end - self.start
-
-    def contains(self, t: float) -> bool:
-        return self.start <= t <= self.end
 
 
 # ---------------------------------------------------------------------------
@@ -101,13 +99,13 @@ class AnalysisConfig:
     via :meth:`from_workspace`.
     """
 
-    psd_method:             "PsdMethod | None" = None
+    psd_method:             PsdMethod | None = None
     rsa_lag_s:              float = 1.0
     rsa_max_ibi_deviation:  float | None = None
     rsa_max_rate_deviation: float | None = None
     b_point_guard_ms:       float = 30.0
     # None disables the transfer metrics for this run.
-    transfer_config:        "TransferConfig | None" = None
+    transfer_config:        TransferConfig | None = None
     prsa_window:            int   = 30
     log_band_power:         bool  = False
 
@@ -284,7 +282,6 @@ class Session:
         """
         from spectHR.analysis.epoch_context import EpochContext
         from spectHR.analysis.registry import group_specs, metric_specs
-        from spectHR.logger import logger
 
         config = config or AnalysisConfig()
         active = {k: v for k, v in self.epochs.items() if v.active}
@@ -298,19 +295,16 @@ class Session:
                 error_mask=np.empty((len(active), 0), dtype=bool),
             )
 
-        metrics = metric_specs()
-        groups  = group_specs()
+        metrics, groups = metric_specs(), group_specs()
         contexts: dict[str, EpochContext] = {}
         rows: list[dict[str, float]] = []
-        # Per-row set of column names whose metric *raised* (a real error),
-        # kept apart from columns that are legitimately NaN (too little data).
+        # Per row, the columns whose metric *raised* (a real error), kept
+        # apart from those legitimately NaN (too little data).
         row_errors: list[set[str]] = []
-
         for label in active:
-            # Zero-copy window every channel to the epoch in one place, then
-            # hand the windowed channels plus the shared config to the context.
+            # Window every channel to the epoch once (zero-copy) and share it.
             scoped = self.scoped_to(label)
-            ctx = EpochContext(
+            ctx = contexts[label] = EpochContext(
                 view=scoped.events["hrv"],
                 bp_ts=scoped.bp,
                 rsp_ts=scoped.resp,
@@ -319,51 +313,7 @@ class Session:
                 ecg_ts=scoped.ecg,
                 config=config,
             )
-            contexts[label] = ctx
-
-            row: dict[str, float] = {}
-            errored: set[str] = set()
-            for mname, spec in metrics.items():
-                if ctx.missing_channels(spec.requires):
-                    row[mname] = np.nan
-                    continue
-                try:
-                    val = spec.func(ctx)
-                    # ``None`` means "not applicable" (like NaN), not a failure.
-                    row[mname] = np.nan if val is None else float(val)
-                except Exception as exc:   # noqa: BLE001, one metric must not abort the table
-                    # A raised exception is a genuine failure, not a legitimate
-                    # NaN: log it (never silent) and flag the cell so it is
-                    # distinguishable from an honest "not enough data" NaN.
-                    logger.warning(
-                        "Epoch metric %r failed for epoch %r: %s: %s",
-                        mname, label, type(exc).__name__, exc,
-                    )
-                    logger.debug(
-                        "Traceback for metric %r (epoch %r):", mname, label,
-                        exc_info=True,
-                    )
-                    row[mname] = np.nan
-                    errored.add(mname)
-            for gname, gspec in groups.items():
-                if ctx.missing_channels(gspec.requires):
-                    continue
-                try:
-                    extra = gspec.func(ctx)
-                    if isinstance(extra, dict):
-                        row.update({k: float(v) for k, v in extra.items()})
-                except Exception as exc:   # noqa: BLE001
-                    # A group failure drops its whole column set for this epoch;
-                    # we cannot flag specific cells (the columns are unknown),
-                    # but the failure is still logged rather than swallowed.
-                    logger.warning(
-                        "Epoch metric group %r failed for epoch %r: %s: %s",
-                        gname, label, type(exc).__name__, exc,
-                    )
-                    logger.debug(
-                        "Traceback for metric group %r (epoch %r):", gname, label,
-                        exc_info=True,
-                    )
+            row, errored = _evaluate(ctx, label, metrics, groups)
             rows.append(row)
             row_errors.append(errored)
 
@@ -387,57 +337,42 @@ class Session:
 
     # --- preprocessing helpers (functional, return new Session) ---
 
-    def with_detected_beats(
-        self,
-        signal_key: str = "ecg",
-        *,
-        events_key: str = "hrv",
-        min_peak_distance_ms: float = 300.0,
-        window_length: int = 20,
-        n_std: float = 3.0,
-        max_ibi_sec: float = 2.5,
-        classify: bool = True,
-    ) -> Session:
-        """Return a new ``Session`` with R-peaks detected from *signal_key*.
 
-        The detected :class:`~._core.Events` is stored under *events_key*
-        (default ``"hrv"``).  All other channels and epochs are preserved.
-        """
-        sig = self.samples.get(signal_key)
-        if sig is None:
-            raise KeyError(f"No signal named {signal_key!r}")
-        hrv = Events.detect(
-            sig,
-            min_peak_distance_ms=min_peak_distance_ms,
-            window_length=window_length,
-            n_std=n_std,
-            max_ibi_sec=max_ibi_sec,
-            classify=classify,
-        )
-        return replace(
-            self,
-            events={**self.events, events_key: hrv},
-        )
+def _evaluate(ctx, label: str, metrics: dict, groups: dict) -> tuple[dict[str, float], set[str]]:
+    """One epoch's row: every metric and metric group evaluated on *ctx*.
 
-    def with_detected_phases(
-        self,
-        signal_key: str = "resp",
-        *,
-        intervals_key: str = "breath",
-        smooth_window: int = 5,
-    ) -> Session:
-        """Return a new ``Session`` with breath phases detected from *signal_key*.
-
-        The detected :class:`~._core.Intervals` is stored under *intervals_key*
-        (default ``"breath"``).  R-peaks must already be present under ``"hrv"``.
-        """
-        sig = self.samples.get(signal_key)
-        if sig is None:
-            raise KeyError(f"No signal named {signal_key!r}")
-        if self.hrv is None:
-            raise RuntimeError("Detect beats first (with_detected_beats) before phases.")
-        phases = Intervals.detect_breath_phases(sig, self.hrv, smooth_window=smooth_window)
-        return replace(
-            self,
-            intervals={**self.intervals, intervals_key: phases},
-        )
+    Returns ``(row, errored)``.  A metric whose ``requires=`` channels the
+    epoch lacks is NaN without being called; ``None`` also means "not
+    applicable".  A metric that raises is a genuine failure: it is logged,
+    its cell is NaN and its name is in *errored*, so the table can tell it
+    from an honest "not enough data".  A failing group drops its columns for
+    the epoch (they are unknown), and is logged too.
+    """
+    row: dict[str, float] = {}
+    errored: set[str] = set()
+    for name, spec in metrics.items():
+        if ctx.missing_channels(spec.requires):
+            row[name] = np.nan
+            continue
+        try:
+            value = spec.func(ctx)
+            row[name] = np.nan if value is None else float(value)
+        except Exception as exc:   # noqa: BLE001, one metric must not abort the table
+            logger.warning("Epoch metric %r failed for epoch %r: %s: %s",
+                           name, label, type(exc).__name__, exc)
+            logger.debug("Traceback for metric %r (epoch %r):", name, label, exc_info=True)
+            row[name] = np.nan
+            errored.add(name)
+    for name, spec in groups.items():
+        if ctx.missing_channels(spec.requires):
+            continue
+        try:
+            extra = spec.func(ctx)
+            if isinstance(extra, dict):
+                row.update({k: float(v) for k, v in extra.items()})
+        except Exception as exc:   # noqa: BLE001
+            logger.warning("Epoch metric group %r failed for epoch %r: %s: %s",
+                           name, label, type(exc).__name__, exc)
+            logger.debug("Traceback for metric group %r (epoch %r):", name, label,
+                         exc_info=True)
+    return row, errored
