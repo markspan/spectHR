@@ -206,7 +206,7 @@ Two minor differences remain. VU-DAMS applies the smoothness-prior detrending **
 
 **Artefacts are critical.** A single missed or spurious R-peak introduces broadband spectral energy that can swamp the genuine HRV signal ([Mulder, 1988](#ref-mulder1988)). This is why spectHR requires the user to inspect and verify the IBI series before computing any metrics.
 
-**Detrending (optional).** Slow, non-stationary trends in the IBI series, warm-up, fatigue, posture shifts, leak into the VLF and LF bands and can bias exactly the mid-frequency band that mental-effort research cares about. spectHR offers the smoothness-priors detrending method of [Tarvainen et al. (2002)](#ref-tarvainen2002), which removes such trends without the band-edge distortion of a plain high-pass filter. It is **off by default**; enable it with the **smoothness-priors detrend** checkbox under **Settings → Edit settings → PSD Settings**. When enabled, the adjacent **detrend λ** field sets the regularisation strength (default 500, the value from the original paper; higher values remove slower trends). Detrending conditions the tachogram before PSD computation and applies to all PSD methods (**Welch**, **CARSPAN**, **Lomb-Scargle**); the λ field is greyed out while the toggle is off so it acts as a memory of the last-used value.
+**Detrending (optional).** Slow, non-stationary trends in the IBI series, warm-up, fatigue, posture shifts, leak into the VLF and LF bands and can bias exactly the mid-frequency band that mental-effort research cares about. spectHR offers the smoothness-priors detrending method of [Tarvainen et al. (2002)](#ref-tarvainen2002), which removes such trends without the band-edge distortion of a plain high-pass filter. It is **off by default**; enable it with the **smoothness-priors detrend** checkbox under **Settings → Edit settings → PSD Settings**. When enabled, the adjacent **detrend λ** field sets the regularisation strength (default 500, the value from the original paper; higher values remove slower trends). Detrending conditions the tachogram before PSD computation and applies to the methods that resample the tachogram (**Welch**, **Lomb–Scargle**, **Burg AR**); the λ field is greyed out while the toggle is off so it acts as a memory of the last-used value.
 
 **Normalisation.** Absolute spectral power in ms² scales with mean IBI squared, increasing at lower heart rates. The CARSPAN mMI² normalisation corrects for this automatically. For the Welch method the output unit is configurable: the default is **mMI²** (normalised, heart-rate-independent) but can be switched to **ms²** (raw IBI power, not normalised) via the `"units"` key in *Edit settings*. Whether to normalise HRV for mean heart rate is genuinely unresolved ([de Geus et al., 2019](#ref-degeus2019)), and no single recommendation fits all research questions.
 
@@ -354,7 +354,7 @@ The **PSD tab** shows one power spectrum per active epoch. Four frequency bands 
 - **LF (0.07–0.14 Hz)**, baroreflex, mixed sympathetic/parasympathetic.
 - **HF (0.15–0.40 Hz)**, respiratory sinus arrhythmia, parasympathetic tone.
 
-Ranges are configurable. The shaded grey band is the **confidence interval**. Three PSD methods are available (`carspan`, `carspan_strict`, `welch`), selected in **Settings → Edit settings**. The method takes effect immediately without restarting.
+Ranges are configurable. The shaded grey band is the **confidence interval**. Five PSD methods are available (`carspan`, `carspan_strict`, `welch`, `lombscargle` and `autoregressive`, Burg's method), selected in **Settings → Edit settings**; the tile title names the one in use. The method takes effect immediately without restarting.
 
 ---
 
@@ -507,6 +507,14 @@ R and Python users who want the full spectral arrays load the HDF5 file. The two
 
 The HDF5 file uses one top-level group per epoch. Inside each epoch group, **every scalar from the CSV is stored as an HDF5 attribute on the epoch group itself**, and four sub-groups hold the full array data. This means the scalar CSV is entirely derived from it, and any new `@epoch_metric` that is added automatically appears as an epoch-group attribute.
 
+The file also explains itself. The root carries `exported_at`, `spectHR_version` and `specthr_export_version` (currently `"4"`), and one extra top-level group, **`_columns`**, holds a sub-group per column whose attributes are that metric's declaration: `label`, `unit` (band powers in the unit the table was computed in), `family`, `decimals`, `requires` (the channels it needs, comma-separated, e.g. `icg`) and `description`. When you loop over the epochs, skip `_columns`.
+
+```
+/_columns/rmssd
+  attrs: label="RMSSD", unit="ms", family="Time-domain variability",
+         decimals=1, requires="", description="Root mean square of …"
+```
+
 ```
 /{epoch}/
   attrs: subject,
@@ -609,7 +617,7 @@ library(hdf5r); library(dplyr); library(purrr)
 
 specthr_read_scalars <- function(h5path) {
   h5      <- H5File$new(h5path, mode = "r")
-  epochs  <- names(h5)
+  epochs  <- setdiff(names(h5), "_columns")   # _columns describes, it is not an epoch
   subject <- h5$attr_open("subject")$read()
 
   df <- map_dfr(epochs, function(ep) {
@@ -626,6 +634,13 @@ T$rmssd           # RMSSD per epoch
 T$lf_power        # LF band power
 T$LF_prof_mean    # LF profile mean
 T$LF_tf_modulus   # LF transfer modulus (when respiration channel present)
+```
+
+**Look up a column's label and unit**
+
+```r
+info <- h5attributes(h5[["_columns/lf_power"]])
+paste0(info$label, " (", info$unit, ")")   # "LF power (mMI²)"
 ```
 
 **Multi-subject collector**
@@ -1480,7 +1495,7 @@ Configure profiles under **Settings → Edit settings → Profile Settings**:
 
 The implementation is `CardioMetricsMixin.band_power_profile`.
 
-**spectHR extension: multiple PSD back-ends.** CARSPAN supports profiles only for the SOC spectral path. spectHR runs the same sliding-window scheme for all four methods (Welch, Lomb-Scargle, CARSPAN, and CARSPAN-strict), dispatching through the same `band_powers()` call used by the PSD tab. The active PSD method in *Edit settings → PSD Settings* applies immediately to profiles.
+**spectHR extension: multiple PSD back-ends.** CARSPAN supports profiles only for the SOC spectral path. spectHR runs the same sliding-window scheme for every PSD method (CARSPAN, CARSPAN-strict, Welch, Lomb–Scargle and Burg AR), dispatching through the same `band_powers()` call used by the PSD tab. The active PSD method in *Edit settings → PSD Settings* applies immediately to profiles.
 
 #### Step 1: Window enumeration
 
@@ -1743,12 +1758,30 @@ Download `spectHR-macOS-vX.Y.Z.zip` from the [Releases](https://github.com/marks
 
 spectHR is written in pure Python. The analysis library (`src/spectHR/`) and the GUI (`src/spectUI/`) are kept separate so the library can be used independently in scripts.
 
-New metrics can be added by decorating a standalone function with `@epoch_metric` (from `spectHR.analysis.registry`) and placing it in `src/spectHR/analysis/`. The function takes one argument and returns a single `float` (one column, a metric may never emit more than one). For a plain IBI metric that argument is a `CardioSeriesLike`; metrics that need extra data (blood pressure, respiration, the PSD) receive the per-epoch `EpochContext`, which exposes the same series interface plus the cached PSD and BP/RESP beats (this is how `lf_power`, `bp_sbp`, `resp_mvo`, … are built). No other changes are needed: the metric automatically appears in the **Results table**, the **scalar CSV** (`{basename}.csv`), and as an **attribute on the epoch group in the HDF5 file** (`{basename}.h5`). The `@epoch_metric` decorator raises `ValueError` at import time if a name collision is detected, so duplicate registrations are caught immediately.
+### Using the library from Python
+
+The analysis library runs without the GUI. `load_recording` loads a file and conditions it exactly as the app does (channel aliases, ECG polarity, respiration source, BP calibration, R-peak detection, breath phases), so a script gets the same numbers as the Results table:
 
 ```python
-from spectHR.analysis.registry import epoch_metric
+import json
+from spectHR.dataset import load_recording
+from spectHR.session import AnalysisConfig
 
-@epoch_metric
+settings = json.load(open("presets/carspan.json", encoding="utf-8"))
+session = load_recording("ExampleData/data/EXAMP1.EVT", settings)
+table = session.epochs_table(AnalysisConfig.from_workspace(settings))
+print(dict(zip(table.columns, table.values[0])))   # first epoch, every metric
+```
+
+### Adding a metric
+
+A metric is a standalone function decorated with `@epoch_metric(...)` in `src/spectHR/analysis/`, and the decoration is its whole declaration: label, unit, family, display precision and the channels it needs. The function takes one argument and returns a single `float` (one column, a metric may never emit more than one). For a plain IBI metric that argument is a series of beats; metrics that need extra data (blood pressure, respiration, the PSD) receive the per-epoch `EpochContext`, which exposes the same series interface plus the cached PSD and BP/RESP beats (this is how `lf_power`, `bp_sbp`, `resp_mvo`, … are built).
+
+```python
+import numpy as np
+from spectHR.analysis.registry import Family, epoch_metric
+
+@epoch_metric(label="Sample entropy", family=Family.NONLINEAR, decimals=3)
 def sample_entropy(series) -> float:
     """Sample entropy of the cleaned IBI series."""
     import antropy as ant
@@ -1756,9 +1789,15 @@ def sample_entropy(series) -> float:
     return float(ant.sample_entropy(ibi)) if ibi.size > 10 else float("nan")
 ```
 
-After adding this file, `sample_entropy` appears as a column in the table widget, a column in `{basename}.csv`, and as `/{epoch}/.attrs["sample_entropy"]` in the HDF5 file, in all three places without any further code.
+No other changes are needed: `sample_entropy` appears, labelled and in its family, in the **Results table** (with its docstring as the tooltip), as a column of `{basename}.csv`, as `/{epoch}/.attrs["sample_entropy"]` in the HDF5 file, and with its declaration under `/_columns/sample_entropy`. A metric that needs a channel says so, `requires=Channel.ICG` (or `BLOOD_PRESSURE`, `RESPIRATION`, `BREATH_PHASES`, `ECG`), and the table leaves it blank for epochs without that channel instead of calling it. The decorator raises `ValueError` at import time on a name collision, so duplicate registrations are caught immediately; the bare `@epoch_metric` still works for a quick experiment (it lands in family *Other*).
 
-New file formats can be added by registering a loader function with `@register_loader(".ext")` in `src/spectHR/dataset/loaders/`.
+### Other extension points
+
+* **File formats:** register a loader with `@register_loader(".ext")` in `src/spectHR/dataset/loaders/`.
+* **PSD estimators:** decorate a `PSDEngine` method with `@psd_algorithm("name", label="…")` (`src/spectHR/analysis/psd/`); the settings dialog offers it and plot titles use its label.
+* **Preprocessing:** `spectHR.dataset.preprocessing.PIPELINE` is the ordered list of conditioning steps; `preprocess(session, params, steps=…)` runs it or a variant of it.
+
+See [`src/spectHR/analysis/README.md`](src/spectHR/analysis/README.md) for the metric system in detail and the generated reference of every metric.
 
 Fork the repository and open a pull request with a clear description of the change.
 

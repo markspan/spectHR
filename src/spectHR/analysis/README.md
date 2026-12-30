@@ -13,12 +13,22 @@ the Results table or the CSV is calculated, find its series below.
 
 ## How the metric system works
 
-* A metric is a plain function decorated with **`@epoch_metric`** (one scalar →
-  one column) or **`@epoch_metric_group`** (a dict → several data-driven
-  columns, e.g. one per frequency band). The decorator registers it in
-  [`registry.py`](registry.py); the **column name is the function name**.
+* A metric is a plain function decorated with **`@epoch_metric(...)`** (one
+  scalar → one column) or **`@epoch_metric_group(columns=...)`** (a dict →
+  several data-driven columns, e.g. one per frequency band). The decorator
+  registers it in [`registry.py`](registry.py); the **column name is the
+  function name**.
+* The decoration is the metric's whole declaration: its label, unit,
+  `Family`, display precision and the `Channel`s it needs
+  (`requires=Channel.ICG`). The Results table, its tooltips, the HDF5
+  `_columns` group and the reference below all read it, so nothing about a
+  metric is written down anywhere else. Within a family, metrics appear in the
+  order they are declared. A group lists the `ColumnPattern`s its columns
+  follow (`{band}_power`, …), each with its own label, unit and, where needed,
+  help text.
 * `Session.epochs_table(config)` evaluates every registered metric per active
-  epoch. Each metric receives an
+  epoch, skipping (NaN, "not applicable") any whose required channel the
+  epoch lacks. Each metric receives an
   **[`EpochContext`](epoch_context.py)**, the epoch's R-peak view plus the
   workspace settings (`psd_method`, RSA lag, …) and lazily-cached, shared
   intermediates: the PSD, the per-beat BP/respiration dicts, the per-breath RSA
@@ -150,12 +160,13 @@ falling back to respiration when no BP channel is present.
 
 | Module | Role |
 |---|---|
-| [`registry.py`](registry.py) | the `@epoch_metric` / `@epoch_metric_group` decorators and the registry |
+| [`registry.py`](registry.py) | the `@epoch_metric` / `@epoch_metric_group` decorators, `Family`, `Channel`, `ColumnPattern` and `resolve_column` |
+| [`metric_info.py`](metric_info.py) | flattens the declarations into one `MetricInfo` (label, unit, family, order, needs) per column, for every front end |
 | [`epoch_context.py`](epoch_context.py) | per-epoch evaluation context + cached shared intermediates |
-| [`exporter.py`](exporter.py) | `EpochExporter` → CSV (scalars) + HDF5 (all arrays) |
+| [`exporter.py`](exporter.py) | `EpochExporter` → CSV (scalars) + HDF5 (all arrays, plus each column's declaration) |
 | [`ibi_helpers.py`](ibi_helpers.py) | artefact-aware IBI cleaning / successive-difference helpers |
 | [`_beat_sampling.py`](_beat_sampling.py) | shared waveform-at-R-peak sampling helpers (BP + respiration) |
-| [`psd/`](psd/) | PSD back-ends (CARSPAN / Welch / Lomb-Scargle) + band-power integration |
+| [`psd/`](psd/) | registered PSD estimators (CARSPAN, CARSPAN strict, Welch, Lomb–Scargle, Burg AR) + band-power integration |
 | [`profile.py`](profile.py) | sliding-window band-power profiles (Profiles dock) |
 | [`spectrogram.py`](spectrogram.py) | time-frequency spectrogram (Spectrogram dock) |
 | [`transfer.py`](transfer.py) | input→HR transfer-function and transfer-profile computation |
@@ -168,12 +179,36 @@ falling back to respiration when no BP channel is present.
 
 1. Decide which series it belongs to and open that module (create a new
    `*_metrics.py` only for a genuinely new series).
-2. Write `@epoch_metric def my_metric(ctx) -> float:` (or a `@epoch_metric_group`
-   for data-driven multi-column output). Read cached intermediates off `ctx`
-   rather than recomputing.
-3. List it in the module's header docstring.
-4. It now appears automatically in the Results table and the CSV/HDF5 export,
-   no wiring needed. Add a test under `tests/`.
+2. Declare and write it, where its family's other metrics are (declaration
+   order is display order):
+
+   ```python
+   @epoch_metric(label="Pre-ejection period", unit="ms", family=Family.ICG,
+                 decimals=1, requires=Channel.ICG)
+   def pep(ctx) -> float:
+       """Pre-ejection period from the ensemble-averaged complex."""
+       ...
+   ```
+
+   Read cached intermediates off `ctx` rather than recomputing; return NaN
+   (or `None`) when the epoch has too little data. For data-driven
+   multi-column output use `@epoch_metric_group(columns=(ColumnPattern(...),))`.
+3. List it in the module's header docstring and run
+   `python -m spectUI.metric_docgen` to refresh the reference below.
+4. It now appears automatically, labelled and grouped, in the Results table
+   and the CSV/HDF5 export, no wiring needed. Add a test under `tests/`;
+   `tests/test_registry.py` fails on a built-in metric left undeclared.
+
+A quick experiment can use the bare `@epoch_metric`: it registers under its
+own name in family *Other*.
+
+## Adding a PSD estimator
+
+Write a `PSDEngine` method in [`psd/_engine.py`](psd/_engine.py) and decorate
+it with `@psd_algorithm("name", label="Label", options="section")`; add its
+options dataclass to `PsdMethod` (and the `Algorithm` type, which a test keeps
+equal to the registry). The engine dispatches to it, the settings dialog offers
+it and plot titles use its label.
 
 See [`PLAN.md`](PLAN.md) for the concrete, ordered plan of the next metrics to
 add (specs, formulae, which cached input each reuses), and the top-level

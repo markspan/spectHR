@@ -28,8 +28,10 @@ conditioning.
 
 ## Pre-processing ([`preprocessing.py`](preprocessing.py))
 
-Loader-agnostic, headless `Session -> Session` transforms, applied (for raw
-files) in order:
+Loader-agnostic, headless `Session -> Session` transforms. `PIPELINE` is the
+one definition of the chain and its order, `preprocess(session, params)` runs it,
+and `spectHR.dataset.load_recording(path, params)` loads and conditions a file
+exactly as the app does (for raw files):
 
 ```
 apply_canonical_channels  # alias device-suffixed keys (ecg-[vuams], dzdt-[…]→icg, …)

@@ -84,6 +84,18 @@ normalisation, downsampling for rendering) but never signal processing.
 (see `spectHR/analysis/registry.py`) per active epoch → a `MetricsTable`.
 `AnalysisConfig`/`WorkspaceView` are the typed settings layer.
 
+**A metric is declared once, in its decorator:**
+`@epoch_metric(label=, unit=, family=Family.X, decimals=, requires=Channel.Y)`.
+Label, unit, family and precision feed the Results table, tooltips, the HDF5
+`_columns` group and the generated metric reference (`metric_info.py` only
+flattens the declarations); `requires=` makes the table skip the metric (NaN)
+when the epoch lacks that channel. Within a family, declaration order is display
+order. Groups declare their columns: `@epoch_metric_group(columns=(ColumnPattern(...),))`.
+`resolve_column()` answers "which declaration made this column" for everyone.
+PSD estimators are registered the same way (`@psd_algorithm` on `PSDEngine`
+methods, `spectHR/analysis/psd/_registry.py`): engine dispatch, the settings
+dialog's method list and plot titles read it.
+
 > **`main` is the default and reference branch.** Releases are cut from it,
 > PRs target it, and in-app GitHub links (`spectUI/metric_links.py`) point at
 > it. The old `V2` branch was retired and deleted from the remote; code comments
@@ -92,8 +104,9 @@ normalisation, downsampling for rendering) but never signal processing.
 
 ## UI layout (`src/spectUI/`)
 
-- `main_window.py`, wires every dock and holds the command slots; `_LoadWorker` runs the load+preprocess
-  pipeline on a background thread; `DataCoordinator` (`coordinator.py`) does
+- `main_window.py`, wires every dock and holds the command slots;
+  `session_loader.LoadWorker` runs `spectHR.dataset.load_recording` (load +
+  preprocess) on a background thread; `DataCoordinator` (`coordinator.py`) does
   dependency-aware refresh across docks via a `DataChange` flag mask.
 - Three dock families:
   - **Timeline** docks (`widgets/timeline/`, `widgets/prep/`, `widgets/hr.py`,
@@ -107,8 +120,9 @@ normalisation, downsampling for rendering) but never signal processing.
     `widgets/results.py` + `widgets/results_model.py`). The Results table is a
     `QAbstractTableModel` in two layouts (metrics as rows, grouped by family,
     or epochs as rows); labels, units, families and precision come from
-    `spectHR/analysis/metric_info.py`. A new metric needs an entry there
-    (`tests/test_metric_info.py` enforces it). The Poincaré dock is split into `drawing.py`
+    the metric's own `@epoch_metric(...)` declaration (via
+    `spectHR/analysis/metric_info.py`; `tests/test_registry.py` fails on an
+    undeclared built-in). The Poincaré dock is split into `drawing.py`
     (pure matplotlib renderer) and `widget.py` (Qt shell); every Poincaré
     number (lagged cloud, SD1/SD2, heart-rate asymmetry, density contours)
     comes from `spectHR/analysis/poincare.py`, the same functions behind the
@@ -148,8 +162,12 @@ The look follows the sister project [Alakazam](https://github.com/markspan/alaka
 
 ## Preprocessing pipeline (`spectHR/dataset/preprocessing.py`)
 
-Loader-agnostic `Session → Session` transforms, applied in `_LoadWorker.run`
-(raw files only; a cached `.pkl` is trusted as already-processed):
+Loader-agnostic `Session → Session` transforms. `PIPELINE` is the one
+definition of the chain and its order, `preprocess(session, params)` runs it,
+and `spectHR.dataset.load_recording(path, params)` loads and conditions a file
+exactly as the app does (raw files only; a cached `.pkl` is trusted as
+already-processed). Scripts and benchmarks should use it rather than re-typing
+the steps:
 
 ```
 apply_canonical_channels  # alias device-suffixed keys (ecg-[vuams], dzdt-[vuams]→icg, …)
@@ -179,7 +197,8 @@ tests can isolate to a temp `.ini`.
 ## Working conventions
 
 - **Run tests:** `.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider`
-  (Windows; the venv is `.venv`). Full suite is ~470 tests, runs in ~60 s.
+  (Windows; the venv is `.venv`). Full suite is ~520 tests, runs in ~65 s.
+  CI also runs `ruff check .`; keep it clean.
 - **Qt tests MUST be subprocess-isolated**, importing spectUI/Qt into the
   shared pytest process segfaults. The `*_qt.py` tests build a session, render
   offscreen (`QT_QPA_PLATFORM=offscreen`) and assert inside a `subprocess`
@@ -190,11 +209,14 @@ tests can isolate to a temp `.ini`.
   `Co-Authored-By: Claude …` trailer. Work lands on `development` or a feature
   branch and is merged into `main`; commit incrementally, tests green first.
 - **Releases:** push a `bump-X.Y.Z` tag (or reuse `bump` for an automatic patch
-  bump) on a `main` commit. `.github/workflows/release.yml` then rewrites
-  `src/spectHR/_version.py`, commits that to `main`, tags `vX.Y.Z`, builds the
-  Nuitka Windows/macOS/Linux bundles and publishes the GitHub Release. Do not
-  edit `_version.py` by hand.
-- **Example data:** `ExampleData/`, `example1.EVT`/`.nff` (ECG+BP+RESP, no
+  bump) on a `main` commit, or start *Actions → Release → Run workflow* with
+  the version (empty for a patch bump). `.github/workflows/release.yml` then
+  rewrites `src/spectHR/_version.py`, commits that to `main`, tags `vX.Y.Z`,
+  builds the Nuitka Windows/macOS/Linux bundles and publishes the GitHub
+  Release. The release goes out with whichever platforms built; if one failed
+  (GitHub sometimes finds no macOS runner), *Re-run failed jobs* adds its
+  bundle to the same release. Do not edit `_version.py` by hand.
+- **Example data:** `ExampleData/data/`, `EXAMP1.EVT`/`example1.nff` (ECG+BP+RESP, no
   ICG), `ExampleData/data/VU-AMS_5fs_example_data.edf` (has ICG=`dzdt-[vuams]`
   + raw accel `mxr/myr/mzr` → exercises PEP and per-epoch accel-PCA breathing).
 - **Deliberate function-local imports.** Some imports sit inside functions on

@@ -28,9 +28,11 @@ pep_n_beats`; and the `transfer_band_metrics` group.
 
 ## Conventions for every item below
 
-* One function decorated `@epoch_metric` (column name = function name), in the
-  series module from [`README.md`](README.md). Group metrics use
-  `@epoch_metric_group` when the columns are data-driven (one per band).
+* One function decorated `@epoch_metric(label=, unit=, family=, decimals=,
+  requires=)` (column name = function name), in the series module from
+  [`README.md`](README.md), placed among its family (declaration order is
+  display order). Group metrics use `@epoch_metric_group(columns=...)` when the
+  columns are data-driven (one per band).
 * **Reuse the cached intermediates** on the `EpochContext` (`ctx.psd`,
   `ctx.bp_beats`, `ctx.resp_beats`, `ctx.rsa_beats`, `ctx.pep_detail`), never
   recompute them. A bare time-domain metric may take the IBI series and use

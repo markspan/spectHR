@@ -128,17 +128,26 @@ That sentence is the project's first principle. Practical consequences:
 ### 2.6 Extension points
 
 * **Epoch metrics**: decorate a standalone function with
-  `@epoch_metric` (in `spectHR.analysis`). It takes one argument, a
-  `CardioSeriesLike` or the per-epoch `EpochContext`, and returns a
-  single scalar (one CSV column, never more). It is auto-discovered by
-  `PhysioData.epoched_parameters_table()` and exported in the
-  Parameters table, CSV, and HDF5. This covers time-domain HRV, the
-  standard band powers, and the beat-by-beat BP/RESP parameters.
+  `@epoch_metric(label=, unit=, family=, decimals=, requires=)`
+  (`spectHR.analysis.registry`). It takes one argument, a beat series or
+  the per-epoch `EpochContext`, and returns a single scalar (one CSV
+  column, never more). The decoration is the metric's complete
+  declaration: `Session.epochs_table()` discovers it, skips it for
+  epochs lacking a `requires=` channel, and the Results table, tooltips,
+  CSV, HDF5 (`_columns`) and the generated metric reference present it.
+  Data-driven multi-column output uses
+  `@epoch_metric_group(columns=(ColumnPattern(...),))`. Never describe a
+  metric anywhere else.
+* **PSD estimators**: decorate a `PSDEngine` method with
+  `@psd_algorithm("name", label=, options=)`.
 * **File loaders**: write a function with signature
-  `loader(physiodata, filename, **kwargs) -> None` and decorate it
-  with `@register_loader(".ext")`. The decorator wires it into the
-  registry; no other change is needed.
-* These two decorators are the *only* sanctioned plug-in points;
+  `loader(path: Path, **kwargs) -> Session` and decorate it with
+  `@register_loader(".ext")`. The decorator wires it into the registry;
+  no other change is needed.
+* **Preprocessing steps**: `step(session, params) -> Session`, chained by
+  `spectHR.dataset.preprocessing.PIPELINE` (run with `preprocess()`, or
+  `load_recording()` for load plus pipeline).
+* These registries are the *only* sanctioned plug-in points;
   anything else should go through code review before becoming a
   pattern.
 

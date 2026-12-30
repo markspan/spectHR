@@ -50,7 +50,9 @@ Session -> AnalysisConfig -> EpochContext -> @epoch_metric -> MetricsTable
 - `Session.epochs_table(config)` builds one
   [`EpochContext`](../analysis/epoch_context.py) per active epoch (from
   `scoped_to` plus the shared `config`) and evaluates every registered
-  `@epoch_metric` / `@epoch_metric_group` (see [`../analysis/`](../analysis)).
+  `@epoch_metric` / `@epoch_metric_group` (see [`../analysis/`](../analysis)),
+  leaving NaN where an epoch lacks a channel the metric declares in
+  `requires=` (`EpochContext.available_channels`).
 
 Channel lookup: the `Session.ecg` / `resp` / `bp` / `icg` getters resolve a
 channel by its canonical key. Device-suffixed keys are aliased onto the
