@@ -51,7 +51,7 @@ from typing import Optional
 import numpy as np
 
 from spectHR.analysis._beat_sampling import median_dt, nanmean, rpeak_sample_indices
-from spectHR.analysis.registry import epoch_metric
+from spectHR.analysis.registry import Channel, Family, epoch_metric
 
 # CARSPAN IsFlatLine constants (T_EventFile.pas).
 _FLATLINE_WINDOW_S = 0.300  # Twin  - 300 ms analysis window
@@ -265,25 +265,49 @@ def _bp_metric(ctx, key: str) -> float:
     return nanmean(beats[key])
 
 
-@epoch_metric
+@epoch_metric(
+    label="Systolic BP",
+    unit="mmHg",
+    family=Family.BLOOD_PRESSURE,
+    decimals=1,
+    requires=Channel.BLOOD_PRESSURE,
+)
 def bp_sbp(ctx) -> float:
     """Systolic blood pressure, epoch mean of the per-beat maxima (CARSPAN)."""
     return _bp_metric(ctx, "sbp")
 
 
-@epoch_metric
+@epoch_metric(
+    label="Diastolic BP",
+    unit="mmHg",
+    family=Family.BLOOD_PRESSURE,
+    decimals=1,
+    requires=Channel.BLOOD_PRESSURE,
+)
 def bp_dbp(ctx) -> float:
     """Diastolic blood pressure, epoch mean of the per-beat foot minima (CARSPAN)."""
     return _bp_metric(ctx, "dbp")
 
 
-@epoch_metric
+@epoch_metric(
+    label="Pulse pressure",
+    unit="mmHg",
+    family=Family.BLOOD_PRESSURE,
+    decimals=1,
+    requires=Channel.BLOOD_PRESSURE,
+)
 def bp_pp(ctx) -> float:
     """Pulse pressure (SBP - DBP), epoch mean over beats (CARSPAN)."""
     return _bp_metric(ctx, "pp")
 
 
-@epoch_metric
+@epoch_metric(
+    label="Mean arterial pressure",
+    unit="mmHg",
+    family=Family.BLOOD_PRESSURE,
+    decimals=1,
+    requires=Channel.BLOOD_PRESSURE,
+)
 def bp_map(ctx) -> float:
     """Mean arterial pressure, epoch mean of the waveform integral mean (CARSPAN)."""
     return _bp_metric(ctx, "map")
@@ -308,13 +332,25 @@ def _bp_std(ctx, key: str) -> float:
     return float(np.std(a)) if a.size >= 2 else float("nan")
 
 
-@epoch_metric
+@epoch_metric(
+    label="SD of systolic BP",
+    unit="mmHg",
+    family=Family.BLOOD_PRESSURE,
+    decimals=2,
+    requires=Channel.BLOOD_PRESSURE,
+)
 def sbp_sd(ctx) -> float:
     """Beat-to-beat systolic BP variability: SD of the per-beat SBP (mmHg)."""
     return _bp_std(ctx, "sbp")
 
 
-@epoch_metric
+@epoch_metric(
+    label="SD of diastolic BP",
+    unit="mmHg",
+    family=Family.BLOOD_PRESSURE,
+    decimals=2,
+    requires=Channel.BLOOD_PRESSURE,
+)
 def dbp_sd(ctx) -> float:
     """Beat-to-beat diastolic BP variability: SD of the per-beat DBP (mmHg)."""
     return _bp_std(ctx, "dbp")

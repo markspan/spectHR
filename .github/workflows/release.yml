@@ -1,10 +1,22 @@
 name: Release (bump tag -> bump version -> Nuitka builds -> GitHub Release)
 
-on: 
+# Two ways to start a release, both on the default branch:
+#   * push a tag: ``bump`` (patch bump) or ``bump-X.Y.Z`` (explicit version);
+#   * Actions -> Release -> "Run workflow" (workflow_dispatch), with the
+#     version field empty for a patch bump or set to X.Y.Z.
+# Either way the run rewrites _version.py, commits it to the default branch,
+# tags vX.Y.Z, builds the three bundles and publishes the GitHub Release.
+on:
   push:
     tags:
       - "bump"
       - "bump-*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version X.Y.Z to release (leave empty for a patch bump)"
+        required: false
+        default: ""
 
 permissions:
   contents: write
@@ -37,12 +49,16 @@ jobs:
       - name: Determine target version (tag 'bump' auto-patch OR 'bump-x.y.z' explicit)
         id: final
         shell: bash
+        env:
+          # A manual run is spelled like the tag it stands in for, so the
+          # version logic below has one input whichever way the run started.
+          BUMP_SPEC: ${{ github.event_name == 'workflow_dispatch' && (inputs.version != '' && format('bump-{0}', inputs.version) || 'bump') || github.ref_name }}
         run: |
           python - <<'PY'
           import os, re
           from pathlib import Path
 
-          tag = os.environ["GITHUB_REF_NAME"]
+          tag = os.environ["BUMP_SPEC"]
           version_file = Path("src/spectHR/_version.py")
           if not version_file.exists():
             raise SystemExit(f"{version_file} not found")
@@ -388,12 +404,36 @@ jobs:
 
   release:
     needs: [prepare, build]
+    # Publish whatever built, even when one platform did not: a macOS job
+    # GitHub never finds a runner for (it happens under capacity limits) must
+    # not cost the Windows and Linux users their release.  Re-running the
+    # failed build ("Re-run failed jobs") re-runs this job too, and the
+    # missing bundle is added to the same release (files are overwritten by
+    # name, so nothing is duplicated).
+    if: ${{ always() && needs.prepare.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - name: Download artifacts
         uses: actions/download-artifact@v8
         with:
           path: artifacts
+
+      - name: Check which platforms built
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s globstar nullglob
+          files=(artifacts/**/*.zip artifacts/**/*.tar.gz)
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "::error::No platform built; nothing to release."
+            exit 1
+          fi
+          for platform in Windows macOS Linux; do
+            matches=(artifacts/**/*"$platform"*)
+            if [ ${#matches[@]} -eq 0 ]; then
+              echo "::warning::No $platform bundle in this release. Re-run the failed build job to add it."
+            fi
+          done
 
       - name: Create GitHub Release and upload assets
         uses: softprops/action-gh-release@v3

@@ -69,7 +69,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from spectHR.analysis.registry import epoch_metric
+from spectHR.analysis.registry import Channel, Family, epoch_metric
 
 __all__ = [
     "pep_per_beat", "pep_ensemble", "pep",
@@ -545,7 +545,13 @@ def _q_onset_per_beat(
 # Registered metric
 # ----------------------------------------------------------------------------
 
-@epoch_metric
+@epoch_metric(
+    label="Pre-ejection period",
+    unit="ms",
+    family=Family.ICG,
+    decimals=1,
+    requires=Channel.ICG,
+)
 def pep(ctx) -> float:
     """Pre-ejection period from the ensemble-averaged complex (ms; needs ICG dZ/dt)."""
     val = getattr(ctx, "pep_value", None)
@@ -563,33 +569,63 @@ def _pep_detail_field(ctx, key: str) -> float:
     return float(detail.get(key, float("nan")))
 
 
-@epoch_metric
+@epoch_metric(
+    label="B-point latency",
+    unit="ms",
+    family=Family.ICG,
+    decimals=1,
+    requires=Channel.ICG,
+)
 def pep_b_ms(ctx) -> float:
     """B-point (aortic-valve opening) latency relative to the R-peak, ms (needs ICG dZ/dt)."""
     return _pep_detail_field(ctx, "t_b_ms")
 
 
-@epoch_metric
+@epoch_metric(
+    label="C-point latency",
+    unit="ms",
+    family=Family.ICG,
+    decimals=1,
+    requires=Channel.ICG,
+)
 def pep_c_ms(ctx) -> float:
     """C-point (peak ejection velocity) latency relative to the R-peak, ms (needs ICG dZ/dt)."""
     return _pep_detail_field(ctx, "t_c_ms")
 
 
-@epoch_metric
+@epoch_metric(
+    label="Q-onset latency",
+    unit="ms",
+    family=Family.ICG,
+    decimals=1,
+    requires=Channel.ICG,
+)
 def pep_q_ms(ctx) -> float:
-    """Q-onset latency relative to the R-peak, ms (≤ 0; needs ICG dZ/dt + ECG)."""
+    """Q-onset latency relative to the R-peak, ms (≤ 0; from the ECG, 0 without it)."""
     return _pep_detail_field(ctx, "t_q_ms")
 
 
-@epoch_metric
+@epoch_metric(
+    label="PEP ensemble beats",
+    unit="",
+    family=Family.ICG,
+    decimals=0,
+    requires=Channel.ICG,
+)
 def pep_n_beats(ctx) -> float:
     """Number of beats in the PEP ensemble average for the epoch (needs ICG dZ/dt)."""
     return _pep_detail_field(ctx, "n_beats")
 
 
-@epoch_metric
+@epoch_metric(
+    label="Heather index",
+    unit="",
+    family=Family.ICG,
+    decimals=2,
+    requires=Channel.ICG,
+)
 def heather_index(ctx) -> float:
-    """Heather index of myocardial contractility (needs ICG dZ/dt + ECG).
+    """Heather index of myocardial contractility (Q-onset from the ECG when present).
 
     ``(dZ/dt)max at the C-point / Q-to-C interval``: the peak ejection velocity
     divided by the time from the ECG Q-onset to that peak (units of dZ/dt per

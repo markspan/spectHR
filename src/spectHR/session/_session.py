@@ -256,7 +256,9 @@ class Session:
 
         Reuses :class:`~spectHR.analysis.epoch_context.EpochContext` caching:
         PSD, RSA, and ICG results are computed at most once per epoch regardless
-        of how many metrics request them.
+        of how many metrics request them.  A metric whose declared
+        ``requires=`` channels the epoch lacks is not called: its cell is NaN,
+        "not applicable", the same as the metric would return.
 
         Parameters
         ----------
@@ -264,7 +266,7 @@ class Session:
             Analysis parameters.  ``None`` uses :class:`AnalysisConfig` defaults.
         """
         from spectHR.analysis.epoch_context import EpochContext
-        from spectHR.analysis.registry import get_metric_groups, get_metrics
+        from spectHR.analysis.registry import group_specs, metric_specs
         from spectHR.logger import logger
 
         config = config or AnalysisConfig()
@@ -279,8 +281,8 @@ class Session:
                 error_mask=np.empty((len(active), 0), dtype=bool),
             )
 
-        metrics = get_metrics()
-        groups  = get_metric_groups()
+        metrics = metric_specs()
+        groups  = group_specs()
         contexts: dict[str, EpochContext] = {}
         rows: list[dict[str, float]] = []
         # Per-row set of column names whose metric *raised* (a real error),
@@ -304,9 +306,12 @@ class Session:
 
             row: dict[str, float] = {}
             errored: set[str] = set()
-            for mname, fn in metrics.items():
+            for mname, spec in metrics.items():
+                if ctx.missing_channels(spec.requires):
+                    row[mname] = np.nan
+                    continue
                 try:
-                    val = fn(ctx)
+                    val = spec.func(ctx)
                     # ``None`` means "not applicable" (like NaN), not a failure.
                     row[mname] = np.nan if val is None else float(val)
                 except Exception as exc:   # noqa: BLE001, one metric must not abort the table
@@ -323,9 +328,11 @@ class Session:
                     )
                     row[mname] = np.nan
                     errored.add(mname)
-            for gname, fn in groups.items():
+            for gname, gspec in groups.items():
+                if ctx.missing_channels(gspec.requires):
+                    continue
                 try:
-                    extra = fn(ctx)
+                    extra = gspec.func(ctx)
                     if isinstance(extra, dict):
                         row.update({k: float(v) for k, v in extra.items()})
                 except Exception as exc:   # noqa: BLE001

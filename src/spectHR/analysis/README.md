@@ -197,6 +197,8 @@ the markers by hand.
 
 ### ac
 
+**Acceleration capacity** (ms) · Phase-rectified signal averaging
+
 Acceleration Capacity (AC) in ms, PRSA sympatho-vagal index.
 
 Call chain: `ac` -> `_prsa`
@@ -205,17 +207,17 @@ Algorithm: [`ecg_metrics.py`](ecg_metrics.py) (`_prsa`)
 
 ### band_peak
 
-``{band}_peak_hz``: frequency of the maximum PSD value inside each band.
+Group metric, one column per band: `{band}_peak_hz`.
 
-Group metric: emits several data-driven columns.
+``{band}_peak_hz``: frequency of the maximum PSD value inside each band.
 
 Source: [`ecg_metrics.py`](ecg_metrics.py) (`band_peak`)
 
 ### band_powers
 
-``{band}_power``: spectral power integrated over each configured band.
+Group metric, one column per band: `{band}_power`.
 
-Group metric: emits several data-driven columns.
+``{band}_power``: spectral power integrated over each configured band.
 
 Call chain: `band_powers` -> `band_power_rectangular`
 
@@ -223,13 +225,15 @@ Algorithm: [`_band_power.py`](psd/_band_power.py) (`band_power_rectangular`)
 
 ### band_rel
 
-``{band}_pct``: each configured band's % of the total (non-FullRange) power.
+Group metric, one column per band: `{band}_pct`.
 
-Group metric: emits several data-driven columns.
+``{band}_pct``: each configured band's % of the total (non-FullRange) power.
 
 Source: [`ecg_metrics.py`](ecg_metrics.py) (`band_rel`)
 
 ### bp_dbp
+
+**Diastolic BP** (mmHg) · Blood pressure · Needs blood pressure.
 
 Diastolic blood pressure, epoch mean of the per-beat foot minima (CARSPAN).
 
@@ -239,6 +243,8 @@ Algorithm: [`bp_metrics.py`](bp_metrics.py) (`bp_beat_parameters`)
 
 ### bp_map
 
+**Mean arterial pressure** (mmHg) · Blood pressure · Needs blood pressure.
+
 Mean arterial pressure, epoch mean of the waveform integral mean (CARSPAN).
 
 Call chain: `bp_map` -> `_bp_metric` -> `bp_beat_parameters`
@@ -246,6 +252,8 @@ Call chain: `bp_map` -> `_bp_metric` -> `bp_beat_parameters`
 Algorithm: [`bp_metrics.py`](bp_metrics.py) (`bp_beat_parameters`)
 
 ### bp_pp
+
+**Pulse pressure** (mmHg) · Blood pressure · Needs blood pressure.
 
 Pulse pressure (SBP - DBP), epoch mean over beats (CARSPAN).
 
@@ -255,6 +263,8 @@ Algorithm: [`bp_metrics.py`](bp_metrics.py) (`bp_beat_parameters`)
 
 ### bp_sbp
 
+**Systolic BP** (mmHg) · Blood pressure · Needs blood pressure.
+
 Systolic blood pressure, epoch mean of the per-beat maxima (CARSPAN).
 
 Call chain: `bp_sbp` -> `_bp_metric` -> `bp_beat_parameters`
@@ -263,11 +273,15 @@ Algorithm: [`bp_metrics.py`](bp_metrics.py) (`bp_beat_parameters`)
 
 ### count
 
+**Valid intervals** · Heart rate and intervals
+
 Total number of valid inter-beat intervals.
 
 Source: [`ecg_metrics.py`](ecg_metrics.py) (`count`)
 
 ### csi
+
+**CSI** · Poincaré
 
 Cardiac Sympathetic Index L/T (T = 4·SD1, L = 4·SD2; Toichi 1997).
 
@@ -275,11 +289,15 @@ Source: [`ecg_metrics.py`](ecg_metrics.py) (`csi`)
 
 ### cvi
 
+**CVI** · Poincaré
+
 Cardiac Vagal Index log10(L·T) = log10(16·SD1·SD2) (Toichi 1997).
 
 Source: [`ecg_metrics.py`](ecg_metrics.py) (`cvi`)
 
 ### cvnn
+
+**CVNN** (%) · Time-domain variability
 
 Coefficient of variation of the IBIs: 100 * SDNN / mean (percent).
 
@@ -287,11 +305,15 @@ Source: [`ecg_metrics.py`](ecg_metrics.py) (`cvnn`)
 
 ### cvsd
 
+**CVSD** (%) · Time-domain variability
+
 Coefficient of variation of successive differences: 100 * SDSD / mean (percent).
 
 Source: [`ecg_metrics.py`](ecg_metrics.py) (`cvsd`)
 
 ### dbp_sd
+
+**SD of diastolic BP** (mmHg) · Blood pressure · Needs blood pressure.
 
 Beat-to-beat diastolic BP variability: SD of the per-beat DBP (mmHg).
 
@@ -301,6 +323,8 @@ Algorithm: [`bp_metrics.py`](bp_metrics.py) (`bp_beat_parameters`)
 
 ### dc
 
+**Deceleration capacity** (ms) · Phase-rectified signal averaging
+
 Deceleration Capacity (DC) in ms, PRSA parasympathetic index.
 
 Call chain: `dc` -> `_prsa`
@@ -308,6 +332,8 @@ Call chain: `dc` -> `_prsa`
 Algorithm: [`ecg_metrics.py`](ecg_metrics.py) (`_prsa`)
 
 ### dfa_a1
+
+**DFA α1** · Non-linear and stationarity
 
 DFA short-term scaling exponent α1 (Peng et al. 1995, box sizes 4-16 beats).
 
@@ -317,6 +343,8 @@ Algorithm: [`ecg_metrics.py`](ecg_metrics.py) (`dfa_alpha1`)
 
 ### dfa_a2
 
+**DFA α2** · Non-linear and stationarity
+
 DFA long-term scaling exponent α2 (Peng et al. 1995, box sizes 16-64 beats).
 
 Call chain: `dfa_a2` -> `dfa_alpha1`
@@ -325,23 +353,31 @@ Algorithm: [`ecg_metrics.py`](ecg_metrics.py) (`dfa_alpha1`)
 
 ### ellipse_area
 
+**Ellipse area** (ms²) · Poincaré
+
 Area of the Poincaré ellipse, ``π · SD1 · SD2`` (ms²).
 
 Source: [`ecg_metrics.py`](ecg_metrics.py) (`ellipse_area`)
 
 ### heather_index
 
-Heather index of myocardial contractility (needs ICG dZ/dt + ECG).
+**Heather index** · Cardiac timing (ICG) · Needs ICG (dZ/dt).
+
+Heather index of myocardial contractility (Q-onset from the ECG when present).
 
 Source: [`icg_metrics.py`](icg_metrics.py) (`heather_index`)
 
 ### hf_nu
+
+**HF** (n.u.) · Frequency domain
 
 HF power in normalised units: 100 * HF / (LF + HF).
 
 Source: [`ecg_metrics.py`](ecg_metrics.py) (`hf_nu`)
 
 ### hf_resp_in_band
+
+**Breathing within HF band** · Respiration and RSA · Needs breath phases.
 
 True if mean breathing frequency lies inside the HF band, else False.
 
@@ -351,6 +387,8 @@ Algorithm: [`respiration.py`](../signal/respiration.py) (`mean_breath_frequency_
 
 ### hra_c1d
 
+**C1d** · Poincaré
+
 Deceleration share of SD1², 0..1 (Piskorski & Guzik 2007); C1a = 1 − C1d.
 
 Call chain: `hra_c1d` -> `_asymmetry` -> `heart_rate_asymmetry`
@@ -358,6 +396,8 @@ Call chain: `hra_c1d` -> `_asymmetry` -> `heart_rate_asymmetry`
 Algorithm: [`poincare.py`](poincare.py) (`heart_rate_asymmetry`)
 
 ### hra_c2d
+
+**C2d** · Poincaré
 
 Deceleration share of SD2², 0..1 (Piskorski & Guzik 2011); C2a = 1 − C2d.
 
@@ -367,6 +407,8 @@ Algorithm: [`poincare.py`](poincare.py) (`heart_rate_asymmetry`)
 
 ### hra_gi
 
+**Guzik's index** (%) · Poincaré
+
 Guzik's index (%): decelerations' share of the distance to the identity line.
 
 Call chain: `hra_gi` -> `_asymmetry` -> `heart_rate_asymmetry`
@@ -374,6 +416,8 @@ Call chain: `hra_gi` -> `_asymmetry` -> `heart_rate_asymmetry`
 Algorithm: [`poincare.py`](poincare.py) (`heart_rate_asymmetry`)
 
 ### hra_pi
+
+**Porta's index** (%) · Poincaré
 
 Porta's index (%): accelerations' share of the points off the identity line.
 
@@ -383,11 +427,15 @@ Algorithm: [`poincare.py`](poincare.py) (`heart_rate_asymmetry`)
 
 ### hrv_ti
 
+**HRV triangular index** · Time-domain variability
+
 HRV triangular index: total IBIs / height of the modal histogram bin (1/128 s bins).
 
 Source: [`ecg_metrics.py`](ecg_metrics.py) (`hrv_ti`)
 
 ### lf_hf_ratio
+
+**LF/HF** · Frequency domain
 
 LF/HF ratio. Historically read as sympatho-vagal balance, but that interpretation is not supported by current evidence (Billman 2013; Reyes del Paso et al. 2013), LF reflects mixed autonomic influences, not a clean sympathetic index. Report the ratio descriptively.
 
@@ -395,11 +443,15 @@ Source: [`ecg_metrics.py`](ecg_metrics.py) (`lf_hf_ratio`)
 
 ### lf_nu
 
+**LF** (n.u.) · Frequency domain
+
 LF power in normalised units: 100 * LF / (LF + HF).
 
 Source: [`ecg_metrics.py`](ecg_metrics.py) (`lf_nu`)
 
 ### ln_hf
+
+**ln HF** (ln mMI² or ms²) · Frequency domain
 
 Natural log of HF power, ln(HF).
 
@@ -409,11 +461,15 @@ Algorithm: [`ecg_metrics.py`](ecg_metrics.py) (`_band_power`)
 
 ### max
 
+**Maximum IBI** (ms) · Heart rate and intervals
+
 Maximum IBI (ms).
 
 Source: [`ecg_metrics.py`](ecg_metrics.py) (`max`)
 
 ### mean
+
+**Mean IBI** (ms) · Heart rate and intervals
 
 Mean IBI (ms).
 
@@ -421,11 +477,15 @@ Source: [`ecg_metrics.py`](ecg_metrics.py) (`mean`)
 
 ### mean_hr
 
+**Mean heart rate** (bpm) · Heart rate and intervals
+
 Mean heart rate in bpm = 60000 / mean(IBI in ms).
 
 Source: [`ecg_metrics.py`](ecg_metrics.py) (`mean_hr`)
 
 ### median
+
+**Median IBI** (ms) · Heart rate and intervals
 
 Median IBI (ms).
 
@@ -433,17 +493,23 @@ Source: [`ecg_metrics.py`](ecg_metrics.py) (`median`)
 
 ### min
 
+**Minimum IBI** (ms) · Heart rate and intervals
+
 Minimum IBI (ms).
 
 Source: [`ecg_metrics.py`](ecg_metrics.py) (`min`)
 
 ### modified_csi
 
+**Modified CSI** (ms) · Poincaré
+
 Modified Cardiac Sympathetic Index L²/T (Toichi 1997).
 
 Source: [`ecg_metrics.py`](ecg_metrics.py) (`modified_csi`)
 
 ### nn20
+
+**NN20** · Time-domain variability
 
 Number of successive IBI differences greater than 20 ms.
 
@@ -453,6 +519,8 @@ Algorithm: [`ecg_metrics.py`](ecg_metrics.py) (`_nn_pnn`)
 
 ### nn50
 
+**NN50** · Time-domain variability
+
 Number of successive IBI differences greater than 50 ms.
 
 Call chain: `nn50` -> `_nn_pnn`
@@ -460,6 +528,8 @@ Call chain: `nn50` -> `_nn_pnn`
 Algorithm: [`ecg_metrics.py`](ecg_metrics.py) (`_nn_pnn`)
 
 ### pep
+
+**Pre-ejection period** (ms) · Cardiac timing (ICG) · Needs ICG (dZ/dt).
 
 Pre-ejection period from the ensemble-averaged complex (ms; needs ICG dZ/dt).
 
@@ -469,6 +539,8 @@ Algorithm: [`icg_metrics.py`](icg_metrics.py) (`pep_ensemble`)
 
 ### pep_b_ms
 
+**B-point latency** (ms) · Cardiac timing (ICG) · Needs ICG (dZ/dt).
+
 B-point (aortic-valve opening) latency relative to the R-peak, ms (needs ICG dZ/dt).
 
 Call chain: `pep_b_ms` -> `_pep_detail_field` -> `pep_ensemble`
@@ -476,6 +548,8 @@ Call chain: `pep_b_ms` -> `_pep_detail_field` -> `pep_ensemble`
 Algorithm: [`icg_metrics.py`](icg_metrics.py) (`pep_ensemble`)
 
 ### pep_c_ms
+
+**C-point latency** (ms) · Cardiac timing (ICG) · Needs ICG (dZ/dt).
 
 C-point (peak ejection velocity) latency relative to the R-peak, ms (needs ICG dZ/dt).
 
@@ -485,6 +559,8 @@ Algorithm: [`icg_metrics.py`](icg_metrics.py) (`pep_ensemble`)
 
 ### pep_n_beats
 
+**PEP ensemble beats** · Cardiac timing (ICG) · Needs ICG (dZ/dt).
+
 Number of beats in the PEP ensemble average for the epoch (needs ICG dZ/dt).
 
 Call chain: `pep_n_beats` -> `_pep_detail_field` -> `pep_ensemble`
@@ -493,13 +569,17 @@ Algorithm: [`icg_metrics.py`](icg_metrics.py) (`pep_ensemble`)
 
 ### pep_q_ms
 
-Q-onset latency relative to the R-peak, ms (≤ 0; needs ICG dZ/dt + ECG).
+**Q-onset latency** (ms) · Cardiac timing (ICG) · Needs ICG (dZ/dt).
+
+Q-onset latency relative to the R-peak, ms (≤ 0; from the ECG, 0 without it).
 
 Call chain: `pep_q_ms` -> `_pep_detail_field` -> `pep_ensemble`
 
 Algorithm: [`icg_metrics.py`](icg_metrics.py) (`pep_ensemble`)
 
 ### pnn20
+
+**pNN20** (%) · Time-domain variability
 
 Percentage of successive IBI differences greater than 20 ms.
 
@@ -509,6 +589,8 @@ Algorithm: [`ecg_metrics.py`](ecg_metrics.py) (`_nn_pnn`)
 
 ### pnn50
 
+**pNN50** (%) · Time-domain variability
+
 Percentage of successive IBI differences greater than 50 ms.
 
 Call chain: `pnn50` -> `_nn_pnn`
@@ -516,6 +598,8 @@ Call chain: `pnn50` -> `_nn_pnn`
 Algorithm: [`ecg_metrics.py`](ecg_metrics.py) (`_nn_pnn`)
 
 ### resp_freq
+
+**Breathing frequency** (Hz) · Respiration and RSA · Needs breath phases.
 
 Mean breathing frequency in Hz (blank when no respiration channel).
 
@@ -525,6 +609,8 @@ Algorithm: [`respiration.py`](../signal/respiration.py) (`mean_breath_frequency_
 
 ### resp_mvo
 
+**Mean respiratory volume** · Respiration and RSA · Needs respiration.
+
 Mean respiratory volume per cardiac interval, epoch mean (CARSPAN) (no unit!).
 
 Call chain: `resp_mvo` -> `_resp_metric` -> `resp_beat_parameters`
@@ -533,11 +619,15 @@ Algorithm: [`respiration_metrics.py`](respiration_metrics.py) (`resp_beat_parame
 
 ### resp_rate_bpm
 
+**Breathing rate** (breaths/min) · Respiration and RSA · Needs breath phases.
+
 Mean breathing rate in breaths per minute (60 * resp_freq).
 
 Source: [`respiration_metrics.py`](respiration_metrics.py) (`resp_rate_bpm`)
 
 ### resp_svo
+
+**Sampled respiratory volume** · Respiration and RSA · Needs respiration.
 
 Sample respiratory volume at each R-peak, epoch mean (CARSPAN) (no unit!).
 
@@ -547,17 +637,23 @@ Algorithm: [`respiration_metrics.py`](respiration_metrics.py) (`resp_beat_parame
 
 ### rmssd
 
+**RMSSD** (ms) · Time-domain variability
+
 Root mean square of successive differences (ms).
 
 Source: [`ecg_metrics.py`](ecg_metrics.py) (`rmssd`)
 
 ### rrv
 
+**Breath-duration SD** (s) · Respiration and RSA · Needs breath phases.
+
 Respiration-rate variability: SD of the per-cycle breath durations (s).
 
 Source: [`respiration_metrics.py`](respiration_metrics.py) (`rrv`)
 
 ### rsa
+
+**RSA (valid breaths)** (ms) · Respiration and RSA · Needs breath phases.
 
 Respiratory sinus arrhythmia: mean over valid breath cycles.
 
@@ -567,6 +663,8 @@ Algorithm: [`respiration_metrics.py`](respiration_metrics.py) (`_rsa_metric`)
 
 ### rsa0
 
+**RSA (invalid as zero)** (ms) · Respiration and RSA · Needs breath phases.
+
 RSA with every invalid breath (negative or undetectable) counted as zero over the total breath count; reduces over-estimation bias (VU-DAMS RSA0, ms).
 
 Call chain: `rsa0` -> `_rsa_metric`
@@ -574,6 +672,8 @@ Call chain: `rsa0` -> `_rsa_metric`
 Algorithm: [`respiration_metrics.py`](respiration_metrics.py) (`_rsa_metric`)
 
 ### sbp_sd
+
+**SD of systolic BP** (mmHg) · Blood pressure · Needs blood pressure.
 
 Beat-to-beat systolic BP variability: SD of the per-beat SBP (mmHg).
 
@@ -583,6 +683,8 @@ Algorithm: [`bp_metrics.py`](bp_metrics.py) (`bp_beat_parameters`)
 
 ### sd1
 
+**SD1** (ms) · Poincaré
+
 Poincaré SD1 (minor axis, ms) = std(dIBI) / sqrt(2).
 
 Call chain: `sd1` -> `sd1_ms`
@@ -590,6 +692,8 @@ Call chain: `sd1` -> `sd1_ms`
 Algorithm: [`poincare.py`](poincare.py) (`sd1_ms`)
 
 ### sd2
+
+**SD2** (ms) · Poincaré
 
 Poincaré SD2 (major axis, ms) via Brennan's identity: ``SD2² = 2·Var(IBI) − 0.5·Var(dIBI)``.
 
@@ -599,11 +703,15 @@ Algorithm: [`poincare.py`](poincare.py) (`sd2_ms`)
 
 ### sd_hr
 
+**SD of heart rate** (bpm) · Heart rate and intervals
+
 SD of the per-beat instantaneous heart rate (bpm).
 
 Source: [`ecg_metrics.py`](ecg_metrics.py) (`sd_hr`)
 
 ### sd_ratio
+
+**SD1/SD2** · Poincaré
 
 SD1 / SD2 - short-term vs long-term variability balance.
 
@@ -611,11 +719,15 @@ Source: [`ecg_metrics.py`](ecg_metrics.py) (`sd_ratio`)
 
 ### sdnn
 
+**SDNN** (ms) · Time-domain variability
+
 Standard deviation of all valid IBIs (ms).
 
 Source: [`ecg_metrics.py`](ecg_metrics.py) (`sdnn`)
 
 ### sdsd
+
+**SDSD** (ms) · Time-domain variability
 
 Standard deviation of successive differences (ms).
 
@@ -623,11 +735,15 @@ Source: [`ecg_metrics.py`](ecg_metrics.py) (`sdsd`)
 
 ### stationarity
 
+**Drift (IBI–time r)** · Non-linear and stationarity
+
 Correlation of IBI vs. time - drift indicator.
 
 Source: [`ecg_metrics.py`](ecg_metrics.py) (`stationarity`)
 
 ### stationarity_z
+
+**Stationarity z** · Non-linear and stationarity
 
 Reverse-arrangements stationarity test statistic (Bendat & Piersol).
 
@@ -635,11 +751,15 @@ Source: [`ecg_metrics.py`](ecg_metrics.py) (`stationarity_z`)
 
 ### tinn
 
+**TINN** (ms) · Time-domain variability
+
 Triangular Interpolation of the NN histogram (ms): base width of the least-squares triangle fitted to the IBI histogram (Task Force 1996).
 
 Source: [`ecg_metrics.py`](ecg_metrics.py) (`tinn`)
 
 ### total_power
+
+**Total power** (mMI² or ms²) · Frequency domain
 
 Total spectral power: sum of all configured bands except FullRange (mMI² by default).
 
@@ -649,15 +769,17 @@ Algorithm: [`ecg_metrics.py`](ecg_metrics.py) (`_band_power`)
 
 ### transfer_band_metrics
 
-Per-band transfer-function scalars (modulus, coherence, phase).
+Group metric, one column per band: `{band}_tf_modulus`, `{band}_tf_coherence`, `{band}_tf_phase_w`.
 
-Group metric: emits several data-driven columns.
+Per-band transfer-function scalars (modulus, coherence, phase).
 
 Call chain: `transfer_band_metrics` -> `compute_transfer`
 
 Algorithm: [`transfer.py`](transfer.py) (`compute_transfer`)
 
 ### twave_amplitude
+
+**T-wave amplitude** · ECG waveform · Needs ECG.
 
 Mean T-wave amplitude per beat (ECG channel), in ECG signal units.
 

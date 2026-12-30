@@ -20,7 +20,8 @@ from __future__ import annotations
 from os.path import dirname, relpath
 from pathlib import Path
 
-from spectHR.analysis.registry import get_metric_groups, get_metrics
+from spectHR.analysis.metric_info import metric_info, requirement_text
+from spectHR.analysis.registry import get_metric_groups, get_metrics, group_specs
 from spectUI.metric_links import (
     ANALYSIS_README,
     metric_algorithm_chain,
@@ -42,6 +43,21 @@ def _first_paragraph(doc: str) -> str:
     return " ".join(doc.split("\n\n")[0].split())
 
 
+def _declaration_line(name: str, is_group: bool) -> str:
+    """What the decorator declares: label, unit, family and channel needs."""
+    if is_group:
+        spec = group_specs()[name]
+        columns = ", ".join(f"`{{band}}{p.suffix}`" for p in spec.columns)
+        line = f"Group metric, one column per band: {columns}."
+        needs = requirement_text(spec.requires)
+    else:
+        info = metric_info(name)
+        unit = info.unit.replace("{power}", "mMI² or ms²")
+        line = f"**{info.label}**" + (f" ({unit})" if unit else "") + f" · {info.family}"
+        needs = info.requirement_text
+    return f"{line} · {needs}" if needs else line
+
+
 def _entries():
     """Registered metrics + groups as ``(name, fn, is_group)``, name-sorted."""
     entries = [(n, fn, False) for n, fn in get_metrics().items()]
@@ -56,10 +72,9 @@ def build_metric_reference() -> str:
     for name, fn, is_group in _entries():
         out.append(f"### {name}")
         out.append("")
+        out.append(_declaration_line(name, is_group))
+        out.append("")
         out.append(_first_paragraph(fn.__doc__))
-        if is_group:
-            out.append("")
-            out.append("Group metric: emits several data-driven columns.")
         chain = metric_algorithm_chain(name) or [(name, fn)]
         if len(chain) > 1:
             out.append("")

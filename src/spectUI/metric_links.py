@@ -35,7 +35,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Optional
 
-from spectHR.analysis.registry import get_metric_groups, get_metrics
+from spectHR.analysis.registry import resolve_column
 
 #: Canonical project URL, used when the origin remote cannot be read (e.g. the
 #: package was pip-installed rather than run from a git checkout).
@@ -51,36 +51,19 @@ DEFAULT_REF = "main"
 #: reference stays with the analysis library it documents.
 ANALYSIS_README = "src/spectHR/analysis/README.md"
 
-# Suffix -> emitting group, for the data-driven columns that have no single
-# function of their own.  Mirrors the suffix lookups the Results tooltips use.
-_GROUP_SUFFIXES = {
-    "_power": "band_powers",
-    "_pct": "band_rel",
-    "_peak_hz": "band_peak",
-    "_tf_modulus": "transfer_band_metrics",
-    "_tf_coherence": "transfer_band_metrics",
-    "_tf_phase_w": "transfer_band_metrics",
-}
-
-
 def resolve_metric_function(column: str):
     """Return ``(name, function)`` for a Results column, or ``None``.
 
     *column* may be a single metric name, a group name, or one of the
-    data-driven columns a group emits (resolved back to that group via its
-    suffix).  *name* is the function's ``__name__``, which is also its
-    README heading anchor.
+    data-driven columns a group emits (resolved back to that group through the
+    column patterns it declares).  *name* is the function's ``__name__``,
+    which is also its README heading anchor.
     """
-    singles = get_metrics()
-    if column in singles:
-        return column, singles[column]
-    groups = get_metric_groups()
-    if column in groups:
-        return column, groups[column]
-    for suffix, gname in _GROUP_SUFFIXES.items():
-        if column.endswith(suffix) and gname in groups:
-            return gname, groups[gname]
-    return None
+    resolved = resolve_column(column)
+    if resolved is None:
+        return None
+    spec = resolved.metric or resolved.group
+    return spec.name, spec.func
 
 
 @lru_cache(maxsize=1)
@@ -175,10 +158,20 @@ def _bridge_function(attr: str):
 
 
 def _ast_of(fn) -> Optional[ast.AST]:
+    """The syntax tree of *fn*'s own code, without its decorators.
+
+    A metric's ``@epoch_metric(...)`` declaration is a call in the source but
+    no part of the computation, so it must not count as a hop or as
+    arithmetic.
+    """
     try:
-        return ast.parse(textwrap.dedent(inspect.getsource(fn)))
+        tree = ast.parse(textwrap.dedent(inspect.getsource(fn)))
     except (OSError, TypeError, SyntaxError):
         return None
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            node.decorator_list = []
+    return tree
 
 
 def _has_arithmetic(fn) -> bool:

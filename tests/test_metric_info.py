@@ -15,9 +15,9 @@ from spectHR.analysis.registry import get_metrics
 
 
 def test_every_registered_metric_is_described():
-    """A new metric must get a label, unit and family here, not fall to Other."""
+    """A built-in metric declares its label, unit and family, never falling to Other."""
     undescribed = [name for name in get_metrics() if metric_info(name).family == "Other"]
-    assert not undescribed, f"add these to metric_info._METRICS: {undescribed}"
+    assert not undescribed, f"declare label= and family= in their @epoch_metric(...): {undescribed}"
 
 
 @pytest.mark.parametrize("column, family, unit", [

@@ -98,7 +98,14 @@ from spectHR.analysis.poincare import (
 from spectHR.analysis.psd._band_power import band_power_rectangular
 from spectHR.analysis.psd._config import _DEFAULT_PSD_METHOD
 from spectHR.analysis.psd._engine import PSDEngine
-from spectHR.analysis.registry import epoch_metric, epoch_metric_group
+from spectHR.analysis.registry import (
+    POWER_UNIT,
+    Channel,
+    ColumnPattern,
+    Family,
+    epoch_metric,
+    epoch_metric_group,
+)
 
 __all__ = [
     # time-domain
@@ -128,85 +135,38 @@ __all__ = [
 # ===========================================================================
 
 
-@epoch_metric
+@epoch_metric(label="Valid intervals", unit="", family=Family.HEART_RATE, decimals=0)
 def count(series) -> float:
     """Total number of valid inter-beat intervals."""
     return float(ibi_clean_ms(series).size)
 
 
-@epoch_metric
+@epoch_metric(label="Mean IBI", unit="ms", family=Family.HEART_RATE, decimals=1)
 def mean(series) -> float:
     """Mean IBI (ms)."""
     ibi_ms = ibi_clean_ms(series)
     return float(np.mean(ibi_ms)) if ibi_ms.size else np.nan
 
 
-@epoch_metric
+@epoch_metric(label="Median IBI", unit="ms", family=Family.HEART_RATE, decimals=0)
 def median(series) -> float:
     """Median IBI (ms)."""
     ibi_ms = ibi_clean_ms(series)
     return float(np.median(ibi_ms)) if ibi_ms.size else np.nan
 
 
-@epoch_metric
+@epoch_metric(label="Minimum IBI", unit="ms", family=Family.HEART_RATE, decimals=0)
 def min(series) -> float:
     """Minimum IBI (ms)."""
     ibi_ms = ibi_clean_ms(series)
     return float(np.min(ibi_ms)) if ibi_ms.size else np.nan
 
 
-@epoch_metric
+@epoch_metric(label="Maximum IBI", unit="ms", family=Family.HEART_RATE, decimals=0)
 def max(series) -> float:
     """Maximum IBI (ms)."""
     ibi_ms = ibi_clean_ms(series)
     return float(np.max(ibi_ms)) if ibi_ms.size else np.nan
-
-
-# ===========================================================================
-# Stationarity (drift diagnostics)
-# ===========================================================================
-
-
-@epoch_metric
-def stationarity(series) -> float:
-    """Correlation of IBI vs. time - drift indicator."""
-    ibi_ms = ibi_clean_ms(series)
-    if ibi_ms.size <= 2:
-        return np.nan
-    # Use the same length prefix of times as the cleaned IBI vector.
-    t = series.times[: ibi_ms.size]
-    return float(np.corrcoef(ibi_ms, t)[0, 1])
-
-
-@epoch_metric
-def stationarity_z(series) -> float:
-    """Reverse-arrangements stationarity test statistic (Bendat & Piersol).
-
-    The linear ``stationarity`` correlation above only catches a monotone
-    drift in the mean. The reverse-arrangements test is a distribution-free
-    test for any trend in the IBI series: it counts, over all pairs i < j,
-    how often a later interval exceeds an earlier one and standardises that
-    count against its null mean and variance.
-
-    The return value is a z-score: under stationarity it is ~N(0, 1), so
-    ``|z| > 1.96`` flags a non-stationary epoch at the 5% level, a warning
-    that whole-epoch spectral estimates (which assume stationarity) should
-    be interpreted with care. Returns ``NaN`` for epochs shorter than 10
-    valid intervals.
-    """
-    ibi_ms = ibi_clean_ms(series)
-    n = ibi_ms.size
-    if n < 10:
-        return np.nan
-    # Count reverse arrangements A = #{(i, j): i < j, ibi[j] > ibi[i]}.
-    a = 0
-    for i in range(n - 1):
-        a += int(np.count_nonzero(ibi_ms[i + 1:] > ibi_ms[i]))
-    mean_a = n * (n - 1) / 4.0
-    var_a = (2.0 * n ** 3 + 3.0 * n ** 2 - 5.0 * n) / 72.0
-    if var_a <= 0:
-        return np.nan
-    return float((a - mean_a) / np.sqrt(var_a))
 
 
 # ===========================================================================
@@ -218,21 +178,21 @@ def stationarity_z(series) -> float:
 # ===========================================================================
 
 
-@epoch_metric
+@epoch_metric(label="RMSSD", unit="ms", family=Family.TIME_DOMAIN, decimals=1)
 def rmssd(series) -> float:
     """Root mean square of successive differences (ms)."""
     d = successive_diffs_ms(series)
     return float(np.sqrt(np.mean(d * d))) if d.size else np.nan
 
 
-@epoch_metric
+@epoch_metric(label="SDNN", unit="ms", family=Family.TIME_DOMAIN, decimals=1)
 def sdnn(series) -> float:
     """Standard deviation of all valid IBIs (ms)."""
     ibi_ms = ibi_clean_ms(series)
     return float(np.std(ibi_ms)) if ibi_ms.size else np.nan
 
 
-@epoch_metric
+@epoch_metric(label="SDSD", unit="ms", family=Family.TIME_DOMAIN, decimals=1)
 def sdsd(series) -> float:
     """Standard deviation of successive differences (ms)."""
     d = successive_diffs_ms(series)
@@ -244,20 +204,20 @@ def sdsd(series) -> float:
 # ===========================================================================
 
 
-@epoch_metric
+@epoch_metric(label="SD1", unit="ms", family=Family.POINCARE, decimals=1)
 def sd1(series) -> float:
     """Poincaré SD1 (minor axis, ms) = std(dIBI) / sqrt(2)."""
     return sd1_ms(series)
 
 
-@epoch_metric
+@epoch_metric(label="SD2", unit="ms", family=Family.POINCARE, decimals=1)
 def sd2(series) -> float:
     """Poincaré SD2 (major axis, ms) via Brennan's identity:
     ``SD2² = 2·Var(IBI) − 0.5·Var(dIBI)``."""
     return sd2_ms(series)
 
 
-@epoch_metric
+@epoch_metric(label="SD1/SD2", unit="", family=Family.POINCARE, decimals=3)
 def sd_ratio(series) -> float:
     """SD1 / SD2 - short-term vs long-term variability balance.
 
@@ -274,7 +234,7 @@ def sd_ratio(series) -> float:
     return float(s1 / s2)
 
 
-@epoch_metric
+@epoch_metric(label="Ellipse area", unit="ms²", family=Family.POINCARE, decimals=0)
 def ellipse_area(series) -> float:
     """Area of the Poincaré ellipse, ``π · SD1 · SD2`` (ms²)."""
     s1 = sd1(series)
@@ -358,7 +318,7 @@ def dfa_alpha1(
     return float(coef[0])
 
 
-@epoch_metric
+@epoch_metric(label="DFA α1", unit="", family=Family.NONLINEAR, decimals=3)
 def dfa_a1(series) -> float:
     """DFA short-term scaling exponent α1 (Peng et al. 1995, box sizes 4-16 beats)."""
     return dfa_alpha1(ibi_clean_ms(series))
@@ -412,7 +372,7 @@ def _prsa(ibi: np.ndarray, deceleration: bool, T: int = _T_DEFAULT) -> float:
     return float(capacity)
 
 
-@epoch_metric
+@epoch_metric(label="Deceleration capacity", unit="ms", family=Family.PRSA, decimals=2)
 def dc(series) -> float:
     """Deceleration Capacity (DC) in ms, PRSA parasympathetic index.
 
@@ -428,7 +388,7 @@ def dc(series) -> float:
     return _prsa(ibi, deceleration=True, T=T)
 
 
-@epoch_metric
+@epoch_metric(label="Acceleration capacity", unit="ms", family=Family.PRSA, decimals=2)
 def ac(series) -> float:
     """Acceleration Capacity (AC) in ms, PRSA sympatho-vagal index.
 
@@ -449,7 +409,13 @@ def ac(series) -> float:
 # ===========================================================================
 
 
-@epoch_metric
+@epoch_metric(
+    label="T-wave amplitude",
+    unit="",
+    family=Family.ECG_WAVEFORM,
+    decimals=2,
+    requires=Channel.ECG,
+)
 def twave_amplitude(ctx) -> float:
     """Mean T-wave amplitude per beat (ECG channel), in ECG signal units.
 
@@ -618,28 +584,9 @@ def hf_power(series, psd_method=None) -> float:
     return _named_band_power(series, "HF", psd_method)
 
 
-@epoch_metric
-def lf_hf_ratio(series, psd_method=None) -> float:
-    """LF/HF ratio. Historically read as sympatho-vagal balance, but that
-    interpretation is not supported by current evidence (Billman 2013;
-    Reyes del Paso et al. 2013), LF reflects mixed autonomic influences,
-    not a clean sympathetic index. Report the ratio descriptively."""
-    try:
-        method = _resolve_method(series, psd_method)
-        if method is None:
-            return np.nan
-        if "LF" not in method.bands or "HF" not in method.bands:
-            return np.nan
-        lf = _band_power(series, "LF", method)
-        hf = _band_power(series, "HF", method)
-        if not np.isfinite(lf) or not np.isfinite(hf) or hf == 0.0:
-            return np.nan
-        return float(lf / hf)
-    except (KeyError, AttributeError, ValueError):
-        return np.nan
-
-
-@epoch_metric_group
+@epoch_metric_group(columns=(
+    ColumnPattern("_power", "{band} power", POWER_UNIT, Family.FREQUENCY, decimals=1),
+))
 def band_powers(ctx) -> dict[str, float]:
     """``{band}_power``: spectral power integrated over each configured band.
 
@@ -678,89 +625,9 @@ def band_powers(ctx) -> dict[str, float]:
     return out
 
 
-# ===========================================================================
-# Frequency-domain completeness (PLAN.md phase 1a)
-#
-# Normalised units, total power, ln(HF) and per-band % / peak frequency, all
-# read off the same cached PSD as band_powers / lf_hf_ratio.
-# ===========================================================================
-
-
-def _total_power(series, method) -> float:
-    """Sum of every configured non-FullRange band power (the conventional total)."""
-    total, found = 0.0, False
-    for name in method.bands:
-        if name == "FullRange":
-            continue
-        p = _band_power(series, name, method)
-        if np.isfinite(p):
-            total += p
-            found = True
-    return total if found else float("nan")
-
-
-@epoch_metric
-def total_power(series, psd_method=None) -> float:
-    """Total spectral power: sum of all configured bands except FullRange (mMI² by default)."""
-    try:
-        method = _resolve_method(series, psd_method)
-        if method is None:
-            return np.nan
-        return _total_power(series, method)
-    except (KeyError, AttributeError, ValueError):
-        return np.nan
-
-
-def _lf_hf(series, psd_method):
-    """``(method, LF, HF)`` or ``None`` when LF/HF cannot be evaluated."""
-    method = _resolve_method(series, psd_method)
-    if method is None or "LF" not in method.bands or "HF" not in method.bands:
-        return None
-    return method, _band_power(series, "LF", method), _band_power(series, "HF", method)
-
-
-@epoch_metric
-def lf_nu(series, psd_method=None) -> float:
-    """LF power in normalised units: 100 * LF / (LF + HF)."""
-    try:
-        got = _lf_hf(series, psd_method)
-        if got is None:
-            return np.nan
-        _, lf, hf = got
-        s = lf + hf
-        return float(100.0 * lf / s) if np.isfinite(s) and s > 0 else np.nan
-    except (KeyError, AttributeError, ValueError):
-        return np.nan
-
-
-@epoch_metric
-def hf_nu(series, psd_method=None) -> float:
-    """HF power in normalised units: 100 * HF / (LF + HF)."""
-    try:
-        got = _lf_hf(series, psd_method)
-        if got is None:
-            return np.nan
-        _, lf, hf = got
-        s = lf + hf
-        return float(100.0 * hf / s) if np.isfinite(s) and s > 0 else np.nan
-    except (KeyError, AttributeError, ValueError):
-        return np.nan
-
-
-@epoch_metric
-def ln_hf(series, psd_method=None) -> float:
-    """Natural log of HF power, ln(HF)."""
-    try:
-        method = _resolve_method(series, psd_method)
-        if method is None or "HF" not in method.bands:
-            return np.nan
-        hf = _band_power(series, "HF", method)
-        return float(np.log(hf)) if np.isfinite(hf) and hf > 0 else np.nan
-    except (KeyError, AttributeError, ValueError):
-        return np.nan
-
-
-@epoch_metric_group
+@epoch_metric_group(columns=(
+    ColumnPattern("_pct", "{band} share of power", "%", Family.FREQUENCY, decimals=1),
+))
 def band_rel(ctx) -> dict[str, float]:
     """``{band}_pct``: each configured band's % of the total (non-FullRange) power."""
     out: dict[str, float] = {}
@@ -786,7 +653,9 @@ def band_rel(ctx) -> dict[str, float]:
     return out
 
 
-@epoch_metric_group
+@epoch_metric_group(columns=(
+    ColumnPattern("_peak_hz", "{band} peak frequency", "Hz", Family.FREQUENCY, decimals=3),
+))
 def band_peak(ctx) -> dict[str, float]:
     """``{band}_peak_hz``: frequency of the maximum PSD value inside each band."""
     out: dict[str, float] = {}
@@ -807,6 +676,114 @@ def band_peak(ctx) -> dict[str, float]:
 
 
 # ===========================================================================
+# Frequency-domain completeness (PLAN.md phase 1a)
+#
+# Normalised units, total power, ln(HF) and per-band % / peak frequency, all
+# read off the same cached PSD as band_powers / lf_hf_ratio.
+# ===========================================================================
+
+
+def _total_power(series, method) -> float:
+    """Sum of every configured non-FullRange band power (the conventional total)."""
+    total, found = 0.0, False
+    for name in method.bands:
+        if name == "FullRange":
+            continue
+        p = _band_power(series, name, method)
+        if np.isfinite(p):
+            total += p
+            found = True
+    return total if found else float("nan")
+
+
+@epoch_metric(label="Total power", unit=POWER_UNIT, family=Family.FREQUENCY, decimals=1)
+def total_power(series, psd_method=None) -> float:
+    """Total spectral power: sum of all configured bands except FullRange (mMI² by default)."""
+    try:
+        method = _resolve_method(series, psd_method)
+        if method is None:
+            return np.nan
+        return _total_power(series, method)
+    except (KeyError, AttributeError, ValueError):
+        return np.nan
+
+
+def _lf_hf(series, psd_method):
+    """``(method, LF, HF)`` or ``None`` when LF/HF cannot be evaluated."""
+    method = _resolve_method(series, psd_method)
+    if method is None or "LF" not in method.bands or "HF" not in method.bands:
+        return None
+    return method, _band_power(series, "LF", method), _band_power(series, "HF", method)
+
+
+@epoch_metric(label="LF", unit="n.u.", family=Family.FREQUENCY, decimals=1)
+def lf_nu(series, psd_method=None) -> float:
+    """LF power in normalised units: 100 * LF / (LF + HF)."""
+    try:
+        got = _lf_hf(series, psd_method)
+        if got is None:
+            return np.nan
+        _, lf, hf = got
+        s = lf + hf
+        return float(100.0 * lf / s) if np.isfinite(s) and s > 0 else np.nan
+    except (KeyError, AttributeError, ValueError):
+        return np.nan
+
+
+@epoch_metric(label="HF", unit="n.u.", family=Family.FREQUENCY, decimals=1)
+def hf_nu(series, psd_method=None) -> float:
+    """HF power in normalised units: 100 * HF / (LF + HF)."""
+    try:
+        got = _lf_hf(series, psd_method)
+        if got is None:
+            return np.nan
+        _, lf, hf = got
+        s = lf + hf
+        return float(100.0 * hf / s) if np.isfinite(s) and s > 0 else np.nan
+    except (KeyError, AttributeError, ValueError):
+        return np.nan
+
+
+@epoch_metric(
+    label="ln HF",
+    unit=f"ln {POWER_UNIT}",
+    family=Family.FREQUENCY,
+    decimals=2,
+)
+def ln_hf(series, psd_method=None) -> float:
+    """Natural log of HF power, ln(HF)."""
+    try:
+        method = _resolve_method(series, psd_method)
+        if method is None or "HF" not in method.bands:
+            return np.nan
+        hf = _band_power(series, "HF", method)
+        return float(np.log(hf)) if np.isfinite(hf) and hf > 0 else np.nan
+    except (KeyError, AttributeError, ValueError):
+        return np.nan
+
+
+@epoch_metric(label="LF/HF", unit="", family=Family.FREQUENCY, decimals=2)
+def lf_hf_ratio(series, psd_method=None) -> float:
+    """LF/HF ratio. Historically read as sympatho-vagal balance, but that
+    interpretation is not supported by current evidence (Billman 2013;
+    Reyes del Paso et al. 2013), LF reflects mixed autonomic influences,
+    not a clean sympathetic index. Report the ratio descriptively."""
+    try:
+        method = _resolve_method(series, psd_method)
+        if method is None:
+            return np.nan
+        if "LF" not in method.bands or "HF" not in method.bands:
+            return np.nan
+        lf = _band_power(series, "LF", method)
+        hf = _band_power(series, "HF", method)
+        if not np.isfinite(lf) or not np.isfinite(hf) or hf == 0.0:
+            return np.nan
+        return float(lf / hf)
+    except (KeyError, AttributeError, ValueError):
+        return np.nan
+
+
+# ===========================================================================
 # Time-domain staples (PLAN.md phase 1b)
 # ===========================================================================
 
@@ -820,31 +797,31 @@ def _nn_pnn(series, threshold_ms: float):
     return float(nn), float(100.0 * nn / d.size)
 
 
-@epoch_metric
+@epoch_metric(label="NN50", unit="", family=Family.TIME_DOMAIN, decimals=0)
 def nn50(series) -> float:
     """Number of successive IBI differences greater than 50 ms."""
     return _nn_pnn(series, 50.0)[0]
 
 
-@epoch_metric
+@epoch_metric(label="pNN50", unit="%", family=Family.TIME_DOMAIN, decimals=1)
 def pnn50(series) -> float:
     """Percentage of successive IBI differences greater than 50 ms."""
     return _nn_pnn(series, 50.0)[1]
 
 
-@epoch_metric
+@epoch_metric(label="NN20", unit="", family=Family.TIME_DOMAIN, decimals=0)
 def nn20(series) -> float:
     """Number of successive IBI differences greater than 20 ms."""
     return _nn_pnn(series, 20.0)[0]
 
 
-@epoch_metric
+@epoch_metric(label="pNN20", unit="%", family=Family.TIME_DOMAIN, decimals=1)
 def pnn20(series) -> float:
     """Percentage of successive IBI differences greater than 20 ms."""
     return _nn_pnn(series, 20.0)[1]
 
 
-@epoch_metric
+@epoch_metric(label="Mean heart rate", unit="bpm", family=Family.HEART_RATE, decimals=1)
 def mean_hr(series) -> float:
     """Mean heart rate in bpm = 60000 / mean(IBI in ms)."""
     ibi = ibi_clean_ms(series)
@@ -854,7 +831,12 @@ def mean_hr(series) -> float:
     return float(60000.0 / m) if m > 0 else np.nan
 
 
-@epoch_metric
+@epoch_metric(
+    label="SD of heart rate",
+    unit="bpm",
+    family=Family.HEART_RATE,
+    decimals=2,
+)
 def sd_hr(series) -> float:
     """SD of the per-beat instantaneous heart rate (bpm)."""
     ibi = ibi_clean_ms(series)
@@ -862,7 +844,7 @@ def sd_hr(series) -> float:
     return float(np.std(60000.0 / ibi)) if ibi.size >= 2 else np.nan
 
 
-@epoch_metric
+@epoch_metric(label="CVNN", unit="%", family=Family.TIME_DOMAIN, decimals=2)
 def cvnn(series) -> float:
     """Coefficient of variation of the IBIs: 100 * SDNN / mean (percent)."""
     ibi = ibi_clean_ms(series)
@@ -872,7 +854,7 @@ def cvnn(series) -> float:
     return float(100.0 * np.std(ibi) / m) if m > 0 else np.nan
 
 
-@epoch_metric
+@epoch_metric(label="CVSD", unit="%", family=Family.TIME_DOMAIN, decimals=2)
 def cvsd(series) -> float:
     """Coefficient of variation of successive differences: 100 * SDSD / mean (percent)."""
     ibi = ibi_clean_ms(series)
@@ -901,7 +883,12 @@ def _ibi_histogram(ibi_ms: np.ndarray):
     return counts.astype(float), centres
 
 
-@epoch_metric
+@epoch_metric(
+    label="HRV triangular index",
+    unit="",
+    family=Family.TIME_DOMAIN,
+    decimals=2,
+)
 def hrv_ti(series) -> float:
     """HRV triangular index: total IBIs / height of the modal histogram bin (1/128 s bins)."""
     h = _ibi_histogram(ibi_clean_ms(series))
@@ -912,7 +899,7 @@ def hrv_ti(series) -> float:
     return float(counts.sum() / peak) if peak > 0 else np.nan
 
 
-@epoch_metric
+@epoch_metric(label="TINN", unit="ms", family=Family.TIME_DOMAIN, decimals=1)
 def tinn(series) -> float:
     """Triangular Interpolation of the NN histogram (ms): base width of the
     least-squares triangle fitted to the IBI histogram (Task Force 1996)."""
@@ -962,7 +949,7 @@ def tinn(series) -> float:
 # ===========================================================================
 
 
-@epoch_metric
+@epoch_metric(label="CSI", unit="", family=Family.POINCARE, decimals=2)
 def csi(series) -> float:
     """Cardiac Sympathetic Index L/T (T = 4·SD1, L = 4·SD2; Toichi 1997)."""
     s1, s2 = sd1(series), sd2(series)
@@ -971,7 +958,7 @@ def csi(series) -> float:
     return float(s2 / s1)            # (4·SD2) / (4·SD1)
 
 
-@epoch_metric
+@epoch_metric(label="CVI", unit="", family=Family.POINCARE, decimals=2)
 def cvi(series) -> float:
     """Cardiac Vagal Index log10(L·T) = log10(16·SD1·SD2) (Toichi 1997)."""
     s1, s2 = sd1(series), sd2(series)
@@ -980,7 +967,7 @@ def cvi(series) -> float:
     return float(np.log10(16.0 * s1 * s2))
 
 
-@epoch_metric
+@epoch_metric(label="Modified CSI", unit="ms", family=Family.POINCARE, decimals=1)
 def modified_csi(series) -> float:
     """Modified Cardiac Sympathetic Index L²/T (Toichi 1997)."""
     s1, s2 = sd1(series), sd2(series)
@@ -1000,7 +987,7 @@ def _asymmetry(series):
     return heart_rate_asymmetry(poincare_cloud(series))
 
 
-@epoch_metric
+@epoch_metric(label="Guzik's index", unit="%", family=Family.POINCARE, decimals=1)
 def hra_gi(series) -> float:
     """Guzik's index (%): decelerations' share of the distance to the identity line.
 
@@ -1011,7 +998,7 @@ def hra_gi(series) -> float:
     return hra.gi if hra is not None else np.nan
 
 
-@epoch_metric
+@epoch_metric(label="Porta's index", unit="%", family=Family.POINCARE, decimals=1)
 def hra_pi(series) -> float:
     """Porta's index (%): accelerations' share of the points off the identity line.
 
@@ -1022,14 +1009,14 @@ def hra_pi(series) -> float:
     return hra.pi if hra is not None else np.nan
 
 
-@epoch_metric
+@epoch_metric(label="C1d", unit="", family=Family.POINCARE, decimals=3)
 def hra_c1d(series) -> float:
     """Deceleration share of SD1², 0..1 (Piskorski & Guzik 2007); C1a = 1 − C1d."""
     hra = _asymmetry(series)
     return hra.c1d if hra is not None else np.nan
 
 
-@epoch_metric
+@epoch_metric(label="C2d", unit="", family=Family.POINCARE, decimals=3)
 def hra_c2d(series) -> float:
     """Deceleration share of SD2², 0..1 (Piskorski & Guzik 2011); C2a = 1 − C2d."""
     hra = _asymmetry(series)
@@ -1041,7 +1028,54 @@ def hra_c2d(series) -> float:
 # ===========================================================================
 
 
-@epoch_metric
+@epoch_metric(label="DFA α2", unit="", family=Family.NONLINEAR, decimals=3)
 def dfa_a2(series) -> float:
     """DFA long-term scaling exponent α2 (Peng et al. 1995, box sizes 16-64 beats)."""
     return dfa_alpha1(ibi_clean_ms(series), scale_min=16, scale_max=64)
+
+
+# ===========================================================================
+# Stationarity (drift diagnostics)
+# ===========================================================================
+
+
+@epoch_metric(label="Drift (IBI–time r)", unit="", family=Family.NONLINEAR, decimals=3)
+def stationarity(series) -> float:
+    """Correlation of IBI vs. time - drift indicator."""
+    ibi_ms = ibi_clean_ms(series)
+    if ibi_ms.size <= 2:
+        return np.nan
+    # Use the same length prefix of times as the cleaned IBI vector.
+    t = series.times[: ibi_ms.size]
+    return float(np.corrcoef(ibi_ms, t)[0, 1])
+
+
+@epoch_metric(label="Stationarity z", unit="", family=Family.NONLINEAR, decimals=2)
+def stationarity_z(series) -> float:
+    """Reverse-arrangements stationarity test statistic (Bendat & Piersol).
+
+    The linear ``stationarity`` correlation above only catches a monotone
+    drift in the mean. The reverse-arrangements test is a distribution-free
+    test for any trend in the IBI series: it counts, over all pairs i < j,
+    how often a later interval exceeds an earlier one and standardises that
+    count against its null mean and variance.
+
+    The return value is a z-score: under stationarity it is ~N(0, 1), so
+    ``|z| > 1.96`` flags a non-stationary epoch at the 5% level, a warning
+    that whole-epoch spectral estimates (which assume stationarity) should
+    be interpreted with care. Returns ``NaN`` for epochs shorter than 10
+    valid intervals.
+    """
+    ibi_ms = ibi_clean_ms(series)
+    n = ibi_ms.size
+    if n < 10:
+        return np.nan
+    # Count reverse arrangements A = #{(i, j): i < j, ibi[j] > ibi[i]}.
+    a = 0
+    for i in range(n - 1):
+        a += int(np.count_nonzero(ibi_ms[i + 1:] > ibi_ms[i]))
+    mean_a = n * (n - 1) / 4.0
+    var_a = (2.0 * n ** 3 + 3.0 * n ** 2 - 5.0 * n) / 72.0
+    if var_a <= 0:
+        return np.nan
+    return float((a - mean_a) / np.sqrt(var_a))

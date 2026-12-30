@@ -227,11 +227,13 @@ copied = QGuiApplication.clipboard().text().splitlines()
 assert copied[0] == "\twhole" and copied[1].startswith("RMSSD (ms)\t")
 
 # Data-driven group columns get a tooltip too: band columns from their group's
-# docstring, transfer columns from the per-suffix help.
-_docs = res._metric_docs()
+# docstring, transfer columns from their declared column pattern's help.
 for _col in ("lf_power", "lf_pct", "lf_peak_hz", "lf_tf_modulus",
              "lf_tf_coherence", "lf_tf_phase_w"):
-    assert res._column_tooltip(_col, _docs), f"no tooltip for dynamic column {_col}"
+    assert res._metric_description(_col), f"no tooltip for dynamic column {_col}"
+assert "coherence" in res._metric_description("lf_tf_coherence").lower()
+# A metric that needs a channel says so in its tooltip.
+assert res._metric_description("pep").endswith("Needs ICG (dZ/dt).")
 
 # --- PSD grid: per-epoch spectra computed off-thread, then gridded ---------
 def make_psd_session():

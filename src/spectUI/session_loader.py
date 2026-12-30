@@ -30,7 +30,6 @@ from spectHR.dataset.preprocessing import (
     apply_ecg_polarity,
     apply_rsp_source,
 )
-from spectHR.logger import logger
 from spectHR.session import Session
 
 

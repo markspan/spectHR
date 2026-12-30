@@ -57,7 +57,7 @@ from typing import Optional
 import numpy as np
 
 from spectHR.analysis._beat_sampling import nanmean, rpeak_sample_indices
-from spectHR.analysis.registry import epoch_metric
+from spectHR.analysis.registry import Channel, Family, epoch_metric
 from spectHR.signal.respiration import mean_breath_frequency_hz
 
 __all__ = [
@@ -97,21 +97,39 @@ def _mean_breath_hz(ctx):
         return None
 
 
-@epoch_metric
+@epoch_metric(
+    label="Breathing frequency",
+    unit="Hz",
+    family=Family.RESPIRATION,
+    decimals=3,
+    requires=Channel.BREATH_PHASES,
+)
 def resp_freq(ctx) -> float:
     """Mean breathing frequency in Hz (blank when no respiration channel)."""
     f = _mean_breath_hz(ctx)
     return float(f) if f is not None else float("nan")
 
 
-@epoch_metric
+@epoch_metric(
+    label="Breathing rate",
+    unit="breaths/min",
+    family=Family.RESPIRATION,
+    decimals=1,
+    requires=Channel.BREATH_PHASES,
+)
 def resp_rate_bpm(ctx) -> float:
     """Mean breathing rate in breaths per minute (60 * resp_freq)."""
     f = _mean_breath_hz(ctx)
     return float(60.0 * f) if f is not None else float("nan")
 
 
-@epoch_metric
+@epoch_metric(
+    label="Breath-duration SD",
+    unit="s",
+    family=Family.RESPIRATION,
+    decimals=2,
+    requires=Channel.BREATH_PHASES,
+)
 def rrv(ctx) -> float:
     """Respiration-rate variability: SD of the per-cycle breath durations (s).
 
@@ -134,7 +152,14 @@ def rrv(ctx) -> float:
     return float(np.std(periods)) if periods.size >= 2 else float("nan")
 
 
-@epoch_metric
+@epoch_metric(
+    label="Breathing within HF band",
+    unit="",
+    family=Family.RESPIRATION,
+    decimals=0,
+    boolean=True,
+    requires=Channel.BREATH_PHASES,
+)
 def hf_resp_in_band(ctx) -> float:
     """True if mean breathing frequency lies inside the HF band, else False.
 
@@ -259,13 +284,25 @@ def _resp_metric(ctx, key: str) -> float:
     return nanmean(beats[key])
 
 
-@epoch_metric
+@epoch_metric(
+    label="Mean respiratory volume",
+    unit="",
+    family=Family.RESPIRATION,
+    decimals=2,
+    requires=Channel.RESPIRATION,
+)
 def resp_mvo(ctx) -> float:
     """Mean respiratory volume per cardiac interval, epoch mean (CARSPAN) (no unit!)."""
     return _resp_metric(ctx, "mvo")
 
 
-@epoch_metric
+@epoch_metric(
+    label="Sampled respiratory volume",
+    unit="",
+    family=Family.RESPIRATION,
+    decimals=2,
+    requires=Channel.RESPIRATION,
+)
 def resp_svo(ctx) -> float:
     """Sample respiratory volume at each R-peak, epoch mean (CARSPAN) (no unit!)."""
     return _resp_metric(ctx, "svo")
@@ -449,7 +486,13 @@ def _rsa_metric(ctx, key: str) -> float:
     return float(np.mean(contrib))
 
 
-@epoch_metric
+@epoch_metric(
+    label="RSA (valid breaths)",
+    unit="ms",
+    family=Family.RESPIRATION,
+    decimals=1,
+    requires=Channel.BREATH_PHASES,
+)
 def rsa(ctx) -> float:
     """Respiratory sinus arrhythmia: mean over valid breath cycles.
 
@@ -458,7 +501,13 @@ def rsa(ctx) -> float:
     return _rsa_metric(ctx, "rsa")
 
 
-@epoch_metric
+@epoch_metric(
+    label="RSA (invalid as zero)",
+    unit="ms",
+    family=Family.RESPIRATION,
+    decimals=1,
+    requires=Channel.BREATH_PHASES,
+)
 def rsa0(ctx) -> float:
     """RSA with every invalid breath (negative or undetectable) counted as zero
     over the total breath count; reduces over-estimation bias (VU-DAMS RSA0, ms).

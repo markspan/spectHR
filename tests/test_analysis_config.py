@@ -60,6 +60,7 @@ def test_transfer_config_defaults_are_typed():
 def test_transfer_config_is_immutable():
     """``TransferConfig`` is frozen, so a run's settings cannot be mutated."""
     import dataclasses
+
     import pytest
 
     cfg = TransferConfig(input_signal="rsp")

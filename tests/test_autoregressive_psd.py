@@ -13,8 +13,8 @@ import numpy as np
 
 from spectHR.analysis.psd import (
     AutoregressiveOptions,
-    PsdMethod,
     PSDEngine,
+    PsdMethod,
     compute_autoregressive_psd,
 )
 from spectHR.config import WorkspaceView

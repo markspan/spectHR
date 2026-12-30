@@ -46,6 +46,7 @@ from typing import Any, Protocol
 
 import numpy as np
 
+from spectHR.analysis.registry import Channel
 from spectHR.logger import logger
 from spectHR.session._session import AnalysisConfig
 
@@ -149,6 +150,31 @@ class EpochContext:
     def rpeak_times(self) -> np.ndarray:
         """R-peak timestamps for the epoch, the BP/RESP beat boundaries."""
         return self.view.times
+
+    # ------------------------------------------------------------------ #
+    # Channel availability, what ``@epoch_metric(requires=...)`` checks  #
+    # ------------------------------------------------------------------ #
+
+    @cached_property
+    def available_channels(self) -> frozenset[Channel]:
+        """The :class:`~spectHR.analysis.registry.Channel` s this epoch has.
+
+        A channel counts as present when it was loaded; whether it holds
+        *enough* data is still each metric's own call (it returns NaN).
+        Breath phases count once at least one phase was detected.
+        """
+        present = {
+            Channel.ECG: self.ecg_ts is not None,
+            Channel.RESPIRATION: self.rsp_ts is not None,
+            Channel.BREATH_PHASES: self.rsp_phases is not None and len(self.rsp_phases) > 0,
+            Channel.BLOOD_PRESSURE: self.bp_ts is not None,
+            Channel.ICG: self.icg_ts is not None,
+        }
+        return frozenset(channel for channel, ok in present.items() if ok)
+
+    def missing_channels(self, required: frozenset[Channel]) -> frozenset[Channel]:
+        """The channels in *required* this epoch lacks (empty: all present)."""
+        return required - self.available_channels
 
     # ------------------------------------------------------------------ #
     # Lazily-cached spectral / waveform results                          #

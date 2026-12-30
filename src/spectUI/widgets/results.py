@@ -41,6 +41,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from spectHR.analysis.metric_info import metric_info
 from spectHR.session import AnalysisConfig, Session
 from spectUI.icons import Icon, load_icon
 from spectUI.plot_worker import DockScheduler
@@ -227,46 +228,6 @@ class ResultsTableWidget(QWidget):
         )
         return AnalysisConfig.from_workspace(workspace)
 
-    @staticmethod
-    def _metric_docs() -> dict[str, str]:
-        """Map each registered metric name to its docstring (first paragraph).
-
-        Used to restore the V2 behaviour of showing the calculation's
-        docstring as the column-header tooltip.
-        """
-        from spectHR.analysis.registry import get_metric_groups, get_metrics
-
-        docs: dict[str, str] = {}
-        for src in (get_metrics(), get_metric_groups()):
-            for name, fn in src.items():
-                doc = (fn.__doc__ or "").strip()
-                if doc:
-                    docs[name] = doc.split("\n\n")[0].strip()
-        return docs
-
-    @staticmethod
-    def _column_tooltip(col: str, docs: dict[str, str]) -> str | None:
-        """Return the hover tooltip for column *col*.
-
-        A single metric uses its own docstring.  A data-driven group column
-        (``{band}_power`` / ``{band}_pct`` / ``{band}_peak_hz``) resolves to the
-        ``@epoch_metric_group`` that emits it and uses *that* function's
-        docstring, so the help comes from one source.  The transfer group is the
-        exception: it emits three distinct scalars from one function, so a single
-        docstring cannot describe each column and per-suffix text is used.
-        """
-        if col in docs:
-            return docs[col]
-        from spectHR.analysis.transfer_metrics import TRANSFER_COLUMN_TOOLTIPS
-        for suffix, tip in TRANSFER_COLUMN_TOOLTIPS.items():
-            if col.endswith(suffix):
-                return tip
-        from spectUI.metric_links import resolve_metric_function
-        resolved = resolve_metric_function(col)
-        if resolved is not None:
-            return docs.get(resolved[0])
-        return None
-
     def _header_menu(self, header, orientation, pos) -> None:
         """Right-click a metric heading: open its description / source on GitHub."""
         col = self.model.metric_at(orientation, header.logicalIndexAt(pos))
@@ -305,9 +266,17 @@ class ResultsTableWidget(QWidget):
     # Presentation helpers
     # ------------------------------------------------------------------
 
-    def _metric_description(self, key: str) -> str | None:
-        """Docstring-based description of a metric (header tooltips)."""
-        return self._column_tooltip(key, self._metric_docs())
+    @staticmethod
+    def _metric_description(key: str) -> str | None:
+        """Header tooltip for column *key*: what it is, and what it needs.
+
+        The text comes from the metric's declaration (its docstring, or a
+        group column pattern's own description) plus its required channels,
+        so the help has one source: the function that computes the column.
+        """
+        info = metric_info(key)
+        text = " ".join(part for part in (info.description, info.requirement_text) if part)
+        return text or None
 
     def _power_unit(self) -> str:
         """Band-power unit from the PSD unit setting, without the ``/Hz``."""
