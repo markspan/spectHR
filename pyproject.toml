@@ -21,8 +21,8 @@ dependencies = [
     "scipy",
     "pyxdf",
     "mplcursors",
-    "pyside6-qtads",
     "h5py>=3.0",
+    "bioread>=2025.5",   # BIOPAC AcqKnowledge (.acq) files
 ]
  
 [project.optional-dependencies]

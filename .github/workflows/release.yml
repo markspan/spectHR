@@ -265,6 +265,11 @@ jobs:
             # in via the on-screen canvas, but the Plot-export dialog's other
             # formats must be forced in or savefig fails in the packaged build:
             # PDF, SVG and EPS (PostScript). See plot_export_dialog._FORMATS.
+            # BIOPAC .acq files are read by bioread, imported only when such a
+            # file is opened; name it so the bundle always has it, but leave out
+            # its command-line tools (they would pull in docopt and pytest).
+            --include-package=bioread
+            --nofollow-import-to=bioread.runners
             --include-module=matplotlib.backends.backend_pdf
             --include-module=matplotlib.backends.backend_svg
             --include-module=matplotlib.backends.backend_ps

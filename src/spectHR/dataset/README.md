@@ -28,6 +28,8 @@ force-imports every loader module so its decorator runs.
 | `.nff` | [`nff_loader.py`](loaders/nff_loader.py) | CARSPAN signal file |
 | `.txt` | [`rr_text.py`](loaders/rr_text.py) | RR-interval list (Kubios-style), or Polar's raw ECG export ([`polar_csv.py`](loaders/polar_csv.py)), told apart by content |
 | `.hea` | [`wfdb_loader.py`](loaders/wfdb_loader.py) | PhysioNet WFDB record (+ its signal file and beat annotations) |
+| `.vhdr` | [`brainvision_loader.py`](loaders/brainvision_loader.py) | BrainVision (+ `.vmrk`, `.eeg`); ECG and respiration only, memory-mapped |
+| `.acq` | [`acq_loader.py`](loaders/acq_loader.py) | BIOPAC AcqKnowledge, through `bioread` |
 | `.pkl` | [`pkl_loader.py`](loaders/pkl_loader.py) | cached `Session` (already preprocessed) |
 
 A loader's job is parsing only: produce a `Session` of raw channels. It does no

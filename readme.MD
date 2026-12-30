@@ -826,6 +826,14 @@ A `.txt` file is read by its content:
 - **RR intervals**, the plain format Kubios HRV and most heart-rate monitors export: one interval per line, or two columns (beat time, interval), separated by spaces, tabs, commas or semicolons; blank lines, `#` comments and a header line are skipped. Intervals with a median above 10 are taken as milliseconds, otherwise seconds (Kubios' rule). The beats are the running sum of the intervals; suspect intervals are flagged by the usual [classification](#ibi-classification). There is no ECG, so the beats cannot be re-detected.
 - **Polar's raw ECG export**: semicolon-separated `timestamp [ms]` and `ecg [uV]` columns. R-peaks are detected from the ECG. See `ExampleData/`.
 
+### BrainVision (.vhdr)
+
+The Brain Products format most EEG labs record in (and the sister project [Alakazam](https://github.com/markspan/alakazam) reads), often with an ECG channel beside the EEG. Open the `.vhdr` header; its data (`.eeg`) and marker (`.vmrk`) files are read with it. Only the physiological channels are loaded: the ECG (a channel named `ECG…` or `EKG…`) and respiration (`Resp…`, `Breath…`). The EEG channels stay on disk, which keeps a 64-channel hour-long recording quick to open. Binary data in 16- or 32-bit integers or 32-bit floats, multiplexed or vectorised, is supported. Markers become the `markers` event channel (`Stimulus/S  1`, …); markers reading `start <name>` / `stop <name>` become epochs. R-peaks are detected from the ECG.
+
+### BIOPAC AcqKnowledge (.acq)
+
+AcqKnowledge recordings from BIOPAC systems, read with [bioread](https://github.com/uwmadison-chm/bioread) (AcqKnowledge 3.8 to 5, compressed or not). Channels are recognised by their BIOPAC names: `ECG`/`EKG` (e.g. `EKG - ERS100C`), respiration (`RSP`/`RESP`), impedance cardiography (`dZ/dt`), and blood pressure when it is recorded in mmHg (e.g. `NIBP100D`). Other channels such as EDA and EMG are kept under their own names. Each channel keeps its own sampling rate; event markers become the `markers` event channel, and `start`/`stop` markers become epochs. R-peaks are detected from the ECG.
+
 ### PhysioNet WFDB (.hea)
 
 The format of [PhysioNet](https://physionet.org), the open reference data of HRV research (Fantasia, the MIT-BIH databases). Open the `.hea` header; its signal file and the annotation file next to it (`.atr`, `.ecg`, `.qrs` or `.ann`) are read with it, by spectHR's own reader (signal formats 16, 61, 80, 212, 24 and 32). Expert beat annotations become the recording's beats, as CARSPAN's `.evt` beats do, and are not re-detected; every annotation, with its original symbol (`N`, `V`, `A`, …), is kept as an `annotations` event channel. Without an annotation file the beats are detected from the ECG. The ECG lead and a respiration signal are recognised by name; other signals (such as Fantasia's uncalibrated pressure) are shown but not processed.

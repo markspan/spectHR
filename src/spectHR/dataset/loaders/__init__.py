@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: GPL-2.0-only
 from __future__ import annotations
 
+import spectHR.dataset.loaders.acq_loader  # noqa: F401
+import spectHR.dataset.loaders.brainvision_loader  # noqa: F401
 import spectHR.dataset.loaders.edf_loader  # noqa: F401
 import spectHR.dataset.loaders.evt_loader  # noqa: F401
 import spectHR.dataset.loaders.harness_csv  # noqa: F401

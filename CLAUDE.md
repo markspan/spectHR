@@ -11,7 +11,8 @@ the *how the codebase is shaped and how we work in it* brief.
 
 spectHR is a Python/PySide6 reimplementation of the CARSPAN HRV analyser
 (originally Delphi/Pascal). It loads cardiac recordings (XDF, VU-AMS EDF,
-CARSPAN EVT/NFF, RR text, Polar ECG, PhysioNet WFDB), detects R-peaks, lets the analyst edit them,
+CARSPAN EVT/NFF, RR text, Polar ECG, PhysioNet WFDB, BrainVision, BIOPAC AcqKnowledge),
+detects R-peaks, lets the analyst edit them,
 splits the recording into epochs, and computes time-domain, frequency-domain
 (PSD), Poincaré, blood-pressure, respiration/RSA and ICG/PEP metrics, plus
 spectrograms and respiration→HR transfer functions.
