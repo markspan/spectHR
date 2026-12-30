@@ -424,21 +424,64 @@ def _h5_write_node(grp, data: dict) -> None:
                 grp.attrs[name] = str(val)
 
 
+#: Root group of the HDF5 export describing each column (underscore-prefixed
+#: so it cannot be mistaken for an epoch).
+COLUMNS_GROUP = "_columns"
+
+
+def _power_unit(table) -> str:
+    """Band-power unit the table was computed in (``"mMI²"`` / ``"ms²"``)."""
+    for ctx in (getattr(table, "contexts", None) or {}).values():
+        method = getattr(ctx, "psd_method", None)
+        if method is not None:
+            return str(getattr(method, "plot_units", "mMI²/Hz")).replace("/Hz", "").strip()
+    return "mMI²"
+
+
+def _write_column_info(group, columns, power_unit: str) -> None:
+    """One sub-group per column, its declaration as attributes.
+
+    ``label``, ``unit`` (band powers in *power_unit*), ``family``,
+    ``decimals``, ``requires`` (comma-separated channel keys) and
+    ``description``: what the metric's ``@epoch_metric`` declares, so the
+    file explains its own numbers without spectHR at hand.
+    """
+    from spectHR.analysis.metric_info import metric_info
+
+    for column in columns:
+        info = metric_info(column)
+        node = group.require_group(column)
+        node.attrs["label"] = info.label
+        node.attrs["unit"] = info.unit_for(power_unit)
+        node.attrs["family"] = info.family
+        node.attrs["decimals"] = int(info.decimals)
+        node.attrs["requires"] = ",".join(sorted(c.value for c in info.requires))
+        node.attrs["description"] = info.description
+
+
 def write_results_h5(path, table, epoch_data: dict) -> None:
     """Write every per-epoch array and scalar to *path* as a hierarchical HDF5.
 
-    Root carries export metadata; each epoch is a group whose attributes are the
-    metrics-table scalars (plus the profile/transfer summary scalars), with
-    ``psd`` / ``profile`` / ``transfer`` / ``transfer_profile`` / ``respiration``
-    / ``icg`` sub-groups holding the arrays.
+    Root carries export metadata (time, spectHR version, export format
+    version) and a ``_columns`` group describing every column; each epoch is a
+    group whose attributes are the metrics-table scalars (plus the
+    profile/transfer summary scalars), with ``psd`` / ``profile`` /
+    ``transfer`` / ``transfer_profile`` / ``respiration`` / ``icg`` sub-groups
+    holding the arrays.
+
+    Format version 4 added ``_columns`` and ``spectHR_version``.
     """
     import h5py
+
+    from spectHR._version import __version__
 
     path = Path(path)
     cols = list(table.columns)
     with h5py.File(path, "w") as hf:
         hf.attrs["exported_at"] = datetime.datetime.now().isoformat(timespec="seconds")
-        hf.attrs["specthr_export_version"] = "3"
+        hf.attrs["specthr_export_version"] = "4"
+        hf.attrs["spectHR_version"] = __version__
+        _write_column_info(hf.require_group(COLUMNS_GROUP), cols, _power_unit(table))
 
         for i, label in enumerate(table.labels):
             eg = hf.require_group(str(label))

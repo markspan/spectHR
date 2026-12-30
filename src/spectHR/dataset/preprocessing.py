@@ -12,13 +12,18 @@ module *conditions*.  The Qt UI calls these; it does not own them.
 
 Each transform returns a **new** ``Session`` when it changes anything and
 the *same* object when it does not, so chaining them is cheap and free of
-surprises::
+surprises.  :data:`PIPELINE` is the one definition of the chain and its order,
+and :func:`preprocess` runs it; the app, scripts and benchmarks all use it::
 
-    session = load(path)
-    session = apply_ecg_polarity(session)        # flip inverted ECG first
+    session = preprocess(load(path), params)
+
+    # equivalent to
+    session = apply_canonical_channels(session)   # alias device-suffixed keys
+    session = apply_ecg_polarity(session, params) # flip inverted ECG first
     session = apply_rsp_source(session, params)
     session = apply_bp_calibration(session, params)
     session = apply_beat_detection(session, params)
+    session = apply_breath_phases(session, params)  # needs the beats
 
 Channel resolution is shared from here too: loaders disagree on keys
 (canonical ``"ecg"`` vs device-suffixed ``"ecg-[8554112A]"``), so
@@ -29,6 +34,8 @@ a raw workspace ``dict``, or ``None`` (defaults), so headless scripts and
 the UI share one entry point.
 """
 from __future__ import annotations
+
+from typing import Callable
 
 import numpy as np
 
@@ -58,6 +65,8 @@ __all__ = [
     "retrigger_beats",
     "retrigger_beats_per_epoch",
     "invert_ecg",
+    "PIPELINE",
+    "preprocess",
 ]
 
 # Accept either a WorkspaceView, a raw dict, or None.
@@ -640,3 +649,44 @@ def _detect_per_epoch(session: Session, view: WorkspaceView) -> "Intervals | Non
     labels = np.concatenate(labels_l)
     order = np.argsort(starts, kind="stable")
     return Intervals(starts=starts[order], ends=ends[order], labels=labels[order])
+
+
+# ---------------------------------------------------------------------------
+# The conditioning pipeline
+# ---------------------------------------------------------------------------
+
+#: A conditioning step: ``step(session, params) -> session``.
+PreprocessStep = Callable[[Session, _ParamsLike], Session]
+
+#: Every step a raw recording goes through, in order.  The order matters:
+#: keys are canonicalised before anything looks a channel up, the ECG is
+#: flipped before beats are detected, the respiration source and BP
+#: calibration are settled first, and breath phases come last because the
+#: per-epoch accelerometer source needs the epochs and beats.
+PIPELINE: tuple[PreprocessStep, ...] = (
+    apply_canonical_channels,
+    apply_ecg_polarity,
+    apply_rsp_source,
+    apply_bp_calibration,
+    apply_beat_detection,
+    apply_breath_phases,
+)
+
+
+def preprocess(
+    session: Session,
+    params: _ParamsLike = None,
+    *,
+    steps: tuple[PreprocessStep, ...] = PIPELINE,
+) -> Session:
+    """Run the conditioning *steps* (default :data:`PIPELINE`) over *session*.
+
+    *params* is a :class:`~spectHR.config.WorkspaceView`, a raw workspace
+    ``dict`` or ``None`` (defaults), handed to every step.  Pass *steps* to
+    run a subset or an extended chain (a custom step only has to follow the
+    ``step(session, params) -> session`` contract).
+    """
+    for step in steps:
+        session = step(session, params)
+    return session
+

@@ -50,6 +50,7 @@ from spectHR.analysis.psd._config import (
     PsdMethod,
 )
 from spectHR.analysis.psd._lombscargle import compute_lombscargle_psd as _compute_lombscargle_psd
+from spectHR.analysis.psd._registry import psd_algorithm, psd_algorithms
 from spectHR.analysis.psd._utils import PSDResult
 from spectHR.analysis.psd._welch import compute_welch_psd as _compute_welch_psd
 
@@ -92,21 +93,13 @@ class PSDEngine:
             Include confidence-interval arrays in the result. Set to
             ``False`` when the caller will only integrate band power.
         """
-        algo = method.algorithm
-        if algo == "welch":
-            return self._psd_welch(method, with_ci=with_ci)
-        if algo == "lombscargle":
-            return self._psd_lombscargle(method, with_ci=with_ci)
-        if algo == "autoregressive":
-            return self._psd_autoregressive(method, with_ci=with_ci)
-        if algo == "carspan_strict":
-            return self._psd_carspan_strict(method, with_ci=with_ci)
-        if algo == "carspan":
-            return self._psd_carspan(method, with_ci=with_ci)
-        raise ValueError(
-            f"Unknown PSD algorithm '{algo}'. Choose from: "
-            "welch, lombscargle, autoregressive, carspan, carspan_strict."
-        )
+        algorithm = psd_algorithms().get(method.algorithm)
+        if algorithm is None:
+            raise ValueError(
+                f"Unknown PSD algorithm '{method.algorithm}'. Choose from: "
+                + ", ".join(psd_algorithms()) + "."
+            )
+        return algorithm.compute(self, method, with_ci=with_ci)
 
     def for_band_power(self, method: PsdMethod) -> PSDResult:
         """Return the spectrum grid for band-power integration.
@@ -257,66 +250,7 @@ class PSDEngine:
         residual = smoothness_priors_detrend(ibi_values_ms, lam)
         return residual + float(np.mean(ibi_values_ms))
 
-    def _psd_welch(self, method: PsdMethod, *, with_ci: bool = True) -> PSDResult:
-        ibi_times_s, ibi_values_ms = ibi_clean_pairs(self._series)
-        ibi_values_ms = self._maybe_detrend(method, ibi_values_ms)
-        convert, unit = self._ibi_psd_display(method.plot_units)
-        raw = _compute_welch_psd(
-            ibi_times_s,
-            ibi_values_ms,
-            alpha_ci=method.alpha_ci,
-            options=method.welch,
-        )
-        return self._finalise(
-            raw,
-            convert=convert,
-            with_ci=with_ci,
-            mask=self._band_mask(raw.freqs, method.bands),
-            unit=unit,
-        )
-
-    def _psd_lombscargle(
-        self, method: PsdMethod, *, with_ci: bool = True
-    ) -> PSDResult:
-        ibi_times_s, ibi_values_ms = ibi_clean_pairs(self._series)
-        ibi_values_ms = self._maybe_detrend(method, ibi_values_ms)
-        convert, unit = self._ibi_psd_display(method.plot_units)
-        raw = _compute_lombscargle_psd(
-            ibi_times_s,
-            ibi_values_ms,
-            alpha_ci=method.alpha_ci,
-            f_max=self._f_max(method.bands),
-            options=method.lombscargle,
-        )
-        return self._finalise(
-            raw,
-            convert=convert,
-            with_ci=with_ci,
-            mask=self._band_mask(raw.freqs, method.bands),
-            unit=unit,
-        )
-
-    def _psd_autoregressive(
-        self, method: PsdMethod, *, with_ci: bool = True
-    ) -> PSDResult:
-        ibi_times_s, ibi_values_ms = ibi_clean_pairs(self._series)
-        ibi_values_ms = self._maybe_detrend(method, ibi_values_ms)
-        convert, unit = self._ibi_psd_display(method.plot_units)
-        raw = _compute_autoregressive_psd(
-            ibi_times_s,
-            ibi_values_ms,
-            alpha_ci=method.alpha_ci,
-            f_max=self._f_max(method.bands),
-            options=method.autoregressive,
-        )
-        return self._finalise(
-            raw,
-            convert=convert,
-            with_ci=with_ci,
-            mask=self._band_mask(raw.freqs, method.bands),
-            unit=unit,
-        )
-
+    @psd_algorithm("carspan", label="CARSPAN")
     def _psd_carspan(
         self, method: PsdMethod, *, with_ci: bool = True
     ) -> PSDResult:
@@ -342,6 +276,7 @@ class PSDEngine:
             unit=unit,
         )
 
+    @psd_algorithm("carspan_strict", label="CARSPAN (strict)", options="carspan")
     def _psd_carspan_strict(
         self, method: PsdMethod, *, with_ci: bool = True
     ) -> PSDResult:
@@ -365,3 +300,66 @@ class PSDEngine:
         strict_method = replace(method, carspan=strict_opts)
         result = self._psd_carspan(strict_method, with_ci=with_ci)
         return replace(result, method="carspan_strict")
+
+    @psd_algorithm("welch", label="Welch")
+    def _psd_welch(self, method: PsdMethod, *, with_ci: bool = True) -> PSDResult:
+        ibi_times_s, ibi_values_ms = ibi_clean_pairs(self._series)
+        ibi_values_ms = self._maybe_detrend(method, ibi_values_ms)
+        convert, unit = self._ibi_psd_display(method.plot_units)
+        raw = _compute_welch_psd(
+            ibi_times_s,
+            ibi_values_ms,
+            alpha_ci=method.alpha_ci,
+            options=method.welch,
+        )
+        return self._finalise(
+            raw,
+            convert=convert,
+            with_ci=with_ci,
+            mask=self._band_mask(raw.freqs, method.bands),
+            unit=unit,
+        )
+
+    @psd_algorithm("lombscargle", label="Lomb–Scargle")
+    def _psd_lombscargle(
+        self, method: PsdMethod, *, with_ci: bool = True
+    ) -> PSDResult:
+        ibi_times_s, ibi_values_ms = ibi_clean_pairs(self._series)
+        ibi_values_ms = self._maybe_detrend(method, ibi_values_ms)
+        convert, unit = self._ibi_psd_display(method.plot_units)
+        raw = _compute_lombscargle_psd(
+            ibi_times_s,
+            ibi_values_ms,
+            alpha_ci=method.alpha_ci,
+            f_max=self._f_max(method.bands),
+            options=method.lombscargle,
+        )
+        return self._finalise(
+            raw,
+            convert=convert,
+            with_ci=with_ci,
+            mask=self._band_mask(raw.freqs, method.bands),
+            unit=unit,
+        )
+
+    @psd_algorithm("autoregressive", label="Burg AR")
+    def _psd_autoregressive(
+        self, method: PsdMethod, *, with_ci: bool = True
+    ) -> PSDResult:
+        ibi_times_s, ibi_values_ms = ibi_clean_pairs(self._series)
+        ibi_values_ms = self._maybe_detrend(method, ibi_values_ms)
+        convert, unit = self._ibi_psd_display(method.plot_units)
+        raw = _compute_autoregressive_psd(
+            ibi_times_s,
+            ibi_values_ms,
+            alpha_ci=method.alpha_ci,
+            f_max=self._f_max(method.bands),
+            options=method.autoregressive,
+        )
+        return self._finalise(
+            raw,
+            convert=convert,
+            with_ci=with_ci,
+            mask=self._band_mask(raw.freqs, method.bands),
+            unit=unit,
+        )

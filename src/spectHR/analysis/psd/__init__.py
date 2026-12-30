@@ -34,6 +34,12 @@ from spectHR.analysis.psd._lombscargle import (  # noqa: F401
     LombscargleOptions,
     compute_lombscargle_psd,
 )
+from spectHR.analysis.psd._registry import (  # noqa: F401
+    PsdAlgorithm,
+    psd_algorithm,
+    psd_algorithms,
+    psd_label,
+)
 from spectHR.analysis.psd._utils import ProfileResult, PSDResult  # noqa: F401
 from spectHR.analysis.psd._welch import WelchOptions, compute_welch_psd  # noqa: F401
 
@@ -59,4 +65,8 @@ __all__ = [
     "compute_carspan_psd_strict",
     "carspan_strict_options",
     "PSDEngine",
+    "PsdAlgorithm",
+    "psd_algorithm",
+    "psd_algorithms",
+    "psd_label",
 ]

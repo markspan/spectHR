@@ -21,15 +21,7 @@ from pathlib import Path
 import numpy as np
 from PySide6.QtCore import QObject, QThread, Signal
 
-from spectHR.dataset.loaders import load as _load_session
-from spectHR.dataset.preprocessing import (
-    apply_beat_detection,
-    apply_bp_calibration,
-    apply_breath_phases,
-    apply_canonical_channels,
-    apply_ecg_polarity,
-    apply_rsp_source,
-)
+from spectHR.dataset import load_recording
 from spectHR.session import Session
 
 
@@ -53,20 +45,10 @@ class LoadWorker(QObject):
     def run(self) -> None:
         t0 = time.monotonic()
         try:
-            session = _load_session(self._path)
-            # A cached ``.pkl`` is an already-processed Session (it may carry
-            # the user's R-peak edits), re-running the pipeline would, e.g.,
-            # flip an already-corrected ECG a second time, and recomputing
-            # breath phases on every cache load would defeat the cache.  Only
-            # raw files get the conditioning pipeline; the ``.pkl`` is trusted
-            # to already hold the derived data (breath phases included).
-            if self._path.suffix.lower() != ".pkl":
-                session = apply_canonical_channels(session)            # alias keys first
-                session = apply_ecg_polarity(session,   self._params)  # before detection
-                session = apply_rsp_source(session,     self._params)
-                session = apply_bp_calibration(session, self._params)
-                session = apply_beat_detection(session, self._params)
-                session = apply_breath_phases(session,  self._params)  # needs beats
+            # The library's own load + conditioning pipeline (a cached .pkl
+            # is trusted as already processed), so the app and headless
+            # scripts condition a recording identically.
+            session = load_recording(self._path, self._params)
             self.finished.emit(session, time.monotonic() - t0)
         except Exception as exc:   # noqa: BLE001, surfaced to the UI, never crash the thread
             self.failed.emit(str(self._path), str(exc))

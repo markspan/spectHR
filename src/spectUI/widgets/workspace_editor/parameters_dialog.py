@@ -30,6 +30,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from spectHR.analysis.psd import psd_algorithms
 from spectUI.widgets.workspace_editor.field_widgets import (
     _AdaptiveBandWidget,
     _BandMultiSelectWidget,
@@ -59,7 +60,7 @@ _TAB_LAYOUT: tuple[tuple[str, tuple[str, ...]], ...] = (
 # Known enumeration choices for specific leaf keys
 _ENUM_CHOICES: dict[str, list[str]] = {
     # Leaf-key enumerations (apply wherever the key appears)
-    "method": ["carspan", "carspan_strict", "welch", "lombscargle", "autoregressive"],
+    "method": list(psd_algorithms()),   # every registered estimator
     "window": ["hamming", "hann", "blackman", "bartlett", "boxcar", "quadratic"],
     "filter_type": ["highpass", "lowpass", "bandpass"],
     # Path-specific enumerations (override the leaf entry above for that
@@ -351,9 +352,9 @@ class ParametersEditorDialog(QDialog):
     #: else under FrequencyAnalysis (bands, plot_units, detrend,
     #: confidence_interval_alpha, log_band_power) applies to every method and is
     #: never greyed.
-    _PSD_METHOD_SECTIONS: tuple[str, ...] = (
-        "welch", "lombscargle", "autoregressive", "carspan",
-    )
+    _PSD_METHOD_SECTIONS: tuple[str, ...] = tuple(dict.fromkeys(
+        algorithm.options_section for algorithm in psd_algorithms().values()
+    ))
 
     #: CARSPAN leaf settings the ``carspan_strict`` preset overrides, so they
     #: have no influence under strict and are greyed within the carspan group:
@@ -371,13 +372,12 @@ class ParametersEditorDialog(QDialog):
     def _active_psd_section(cls, method_value: str) -> "str | None":
         """Return the FrequencyAnalysis sub-section *method_value* uses.
 
-        ``carspan_strict`` is a preset of the carspan engine, so it shares the
-        ``carspan`` section.
+        Each estimator registers its section; ``carspan_strict`` is a preset
+        of the carspan engine, so it shares the ``carspan`` section.
         """
-        if method_value in ("carspan", "carspan_strict"):
-            return "carspan"
-        if method_value in cls._PSD_METHOD_SECTIONS:
-            return method_value
+        algorithm = psd_algorithms().get(method_value)
+        if algorithm is not None:
+            return algorithm.options_section
         return None
 
     def _wire_psd_method_sections(self) -> None:

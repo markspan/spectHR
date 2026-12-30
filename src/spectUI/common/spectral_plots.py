@@ -15,7 +15,7 @@ import numpy as np
 from matplotlib.axes import Axes
 
 from spectHR.analysis._smoothing import smooth3
-from spectHR.analysis.psd import band_power_rectangular
+from spectHR.analysis.psd import band_power_rectangular, psd_label
 from spectUI.common.axis_format import use_compact_ticks
 from spectUI.theme import PALETTE, SIGNALS
 
@@ -153,8 +153,12 @@ def draw_band_fills(
 
 
 def method_label(result) -> str:
-    """Readable name of the PSD method behind *result* (``"Carspan"``)."""
-    return (getattr(result, "method", "") or "").replace("_", " ").strip().capitalize()
+    """Readable name of the PSD method behind *result* (``"CARSPAN"``).
+
+    The label each estimator registers with
+    :func:`~spectHR.analysis.psd.psd_algorithm`.
+    """
+    return psd_label(getattr(result, "method", "") or "")
 
 
 def draw_psd_tile(

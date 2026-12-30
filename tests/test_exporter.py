@@ -79,8 +79,14 @@ def test_write_h5(tmp_path: Path):
     out = tmp_path / "results.h5"
     write_results_h5(out, tbl, data)
     with h5py.File(out, "r") as hf:
-        assert hf.attrs["specthr_export_version"] == "3"
-        assert set(hf.keys()) == {"a", "b"}
+        assert hf.attrs["specthr_export_version"] == "4"
+        assert hf.attrs["spectHR_version"]
+        assert set(hf.keys()) == {"a", "b", "_columns"}
+        rmssd = hf["_columns"]["rmssd"].attrs           # the file explains itself
+        assert rmssd["label"] == "RMSSD" and rmssd["unit"] == "ms"
+        assert rmssd["family"] == "Time-domain variability" and rmssd["requires"] == ""
+        lf = hf["_columns"]["lf_power"].attrs
+        assert lf["unit"] in ("mMI²", "ms²")             # placeholder resolved
         ga = hf["a"]
         assert "psd" in ga and "freqs" in ga["psd"]      # arrays present
         assert "rmssd" in ga.attrs                       # metric scalar attr
