@@ -13,7 +13,7 @@ if TYPE_CHECKING:
     from spectHR.session import Session
 
 
-@register_loader(".pkl")
+@register_loader(".pkl", label="spectHR session")
 def load_pkl(path: Path, **kwargs: Any) -> "Session":
     """Load a pickled :class:`~spectHR.session.Session`."""
     from spectHR.session import Session

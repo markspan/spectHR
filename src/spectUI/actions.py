@@ -60,6 +60,13 @@ ACTIONS: tuple[ActionSpec, ...] = (
     ActionSpec("export_plots", "Export &plots…", "Export\nplots", "export_plots",
                "Save the open plots as figure files",
                Icon.EXPORT_PLOTS, "Ctrl+Shift+P", needs_session=True),
+    # -- Study ---------------------------------------------------------------------
+    ActionSpec("study_design", "Study &design…", "Study\ndesign", "edit_study_design",
+               "Who each recording in the data folder is: person, session, group, included",
+               Icon.STUDY_DESIGN),
+    ActionSpec("export_study", "Export &study…", "Export\nstudy", "export_study",
+               "Analyse every included recording and write tables, grand averages and plots",
+               Icon.STUDY_EXPORT, "Ctrl+Alt+E"),
     # -- Preprocessing -----------------------------------------------------------
     ActionSpec("reload_raw", "&Reload raw recording", "Reload\nraw", "reload_raw",
                "Discard the cached edits and re-read the raw recording",

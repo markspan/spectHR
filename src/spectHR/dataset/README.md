@@ -10,7 +10,13 @@ Two stages: loaders *parse*, preprocessing *conditions*.
 ## Loaders ([`loaders/`](loaders))
 
 One module per file format, each registering itself for one or more extensions
-with `@register_loader(".ext")` ([`loaders/registry.py`](loaders/registry.py)).
+with `@register_loader(".ext", label="Format name")`
+([`loaders/registry.py`](loaders/registry.py)); `companion_of=".evt"` marks a
+file that normally accompanies another (the CARSPAN `.nff`).
+`readable_files(folder)` lists what spectHR can open in a folder (the
+workspace list and the study read it), `supported_extensions()` the formats,
+and `cache_path(cache_dir, file)` (in `spectHR.dataset`) where the analyst's
+edited session of a recording is kept.
 `load(path)` dispatches on the suffix; [`loaders/__init__.py`](loaders/__init__.py)
 force-imports every loader module so its decorator runs.
 
@@ -20,7 +26,7 @@ force-imports every loader module so its decorator runs.
 | `.edf` | [`edf_loader.py`](loaders/edf_loader.py) | VU-AMS EDF (ICG + accel) |
 | `.evt` | [`evt_loader.py`](loaders/evt_loader.py) | CARSPAN events (+ companion `.nff` signals) |
 | `.nff` | [`nff_loader.py`](loaders/nff_loader.py) | CARSPAN signal file |
-| `.txt` | [`polar_csv.py`](loaders/polar_csv.py) | Polar RR text |
+| `.txt` | [`polar_csv.py`](loaders/polar_csv.py) | Polar raw ECG export (semicolon-separated timestamp and ECG) |
 | `.pkl` | [`pkl_loader.py`](loaders/pkl_loader.py) | cached `Session` (already preprocessed) |
 
 A loader's job is parsing only: produce a `Session` of raw channels. It does no

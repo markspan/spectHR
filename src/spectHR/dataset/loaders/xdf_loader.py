@@ -197,7 +197,7 @@ def _compute_RSP_signal(
 # ------------------------------------------------------------
 
 
-@register_loader(".xdf")
+@register_loader(".xdf", label="XDF (Lab Streaming Layer)")
 def load_xdf(path: Path, **kwargs) -> "Session":
     """Load a Polar/LSL .xdf file as a Session."""
     from spectHR.dataset.loaders._epochs import build_epochs

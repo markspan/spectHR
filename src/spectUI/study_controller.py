@@ -1,0 +1,197 @@
+# Copyright (C) 2025 Mark Span <m.m.span@rug.nl>
+# SPDX-License-Identifier: GPL-2.0-only
+"""The Study commands of the main window: edit the design, export the study.
+
+The study is the data folder: every recording spectHR can read there, with
+the design saved next to them (:mod:`spectHR.study.design`).  Exporting runs
+every included recording through one set of settings on a worker thread (the
+analyst's edited version of a recording where one is cached), then writes the
+tables (:func:`spectHR.study.export_study`) and the grand-average plots
+(:mod:`spectUI.study_plots`) into one new folder.  The window stays usable
+and the run can be cancelled.
+"""
+from __future__ import annotations
+
+import datetime
+from pathlib import Path
+from typing import Callable
+
+from PySide6.QtCore import QObject, Qt, QThread, Signal
+from PySide6.QtWidgets import QFileDialog, QMessageBox, QProgressDialog
+
+from spectHR.logger import logger
+from spectHR.study import (
+    StudyDesign,
+    export_study,
+    grand_average_spectra,
+    grand_averages,
+    run_study,
+)
+from spectUI.widgets.study_dialog import StudyDesignDialog
+
+__all__ = ["StudyController", "StudyExportWorker"]
+
+
+class StudyExportWorker(QObject):
+    """Runs a study and writes its export; lives on a worker thread."""
+
+    progress = Signal(int, int, str)        # (done, total, recording)
+    finished = Signal(object, object)       # (out_dir, StudyResults)
+    failed = Signal(str)
+
+    def __init__(self, design: StudyDesign, workspace: dict, cache_dir: Path,
+                 out_dir: Path) -> None:
+        super().__init__()
+        self._design = design
+        self._workspace = workspace
+        self._cache_dir = cache_dir
+        self._out_dir = out_dir
+        self._cancel = False
+
+    def cancel(self) -> None:
+        """Stop after the recording being analysed (thread-safe flag)."""
+        self._cancel = True
+
+    def run(self) -> None:
+        try:
+            results = run_study(self._design, self._workspace, cache_dir=self._cache_dir,
+                                progress=self.progress.emit, cancelled=lambda: self._cancel)
+            export_study(results, self._out_dir)
+            self._plots(results)
+            self.finished.emit(self._out_dir, results)
+        except Exception as exc:   # noqa: BLE001, reported to the user, never crash the thread
+            logger.exception("Study export failed")
+            self.failed.emit(f"{type(exc).__name__}: {exc}")
+
+    def _plots(self, results) -> None:
+        from spectUI.study_plots import plot_grand_average_metrics, plot_grand_average_spectra
+
+        bands = (self._workspace.get("FrequencyAnalysis") or {}).get("bands")
+        spectra = grand_average_spectra(results)
+        plot_grand_average_spectra(spectra, self._out_dir / "grand_average_spectra.pdf",
+                                   bands=bands)
+        unit = spectra[0].unit.replace("/Hz", "").strip() if spectra else "mMI²"
+        plot_grand_average_metrics(grand_averages(results), results.columns(),
+                                   results.epochs(), self._out_dir / "grand_average_metrics.pdf",
+                                   power_unit=unit)
+
+
+class StudyController(QObject):
+    """Owns the Study commands for one main window."""
+
+    #: Emitted after the design is saved, so the workspace list can refresh.
+    design_changed = Signal()
+
+    def __init__(self, window, parameters: Callable[[], object]) -> None:
+        """*parameters* returns the window's current settings (``Parameters``).
+
+        A callable rather than the object, since the window replaces its
+        settings when they are loaded or edited.
+        """
+        super().__init__(window)
+        self._window = window
+        self._parameters = parameters
+        self._thread: QThread | None = None
+        self._worker: StudyExportWorker | None = None
+        self._progress: QProgressDialog | None = None
+
+    # -- design ------------------------------------------------------------
+
+    def _design(self) -> StudyDesign | None:
+        folder = self._parameters().data_dir
+        if not folder.is_dir():
+            QMessageBox.warning(self._window, "Study",
+                                f"The data folder does not exist:\n{folder}")
+            return None
+        design = StudyDesign.load(folder)
+        if not design.entries:
+            QMessageBox.information(self._window, "Study",
+                                    f"No recordings spectHR can read in\n{folder}")
+            return None
+        return design
+
+    def edit_design(self) -> None:
+        """Open the design dialog for the data folder; save on OK."""
+        design = self._design()
+        if design is None:
+            return
+        dialog = StudyDesignDialog(design, self._window)
+        if dialog.exec():
+            logger.info(f"Study design saved in {design.folder}")
+            self.design_changed.emit()
+
+    # -- export ------------------------------------------------------------
+
+    def is_running(self) -> bool:
+        return self._thread is not None
+
+    def export(self) -> None:
+        """Ask for a folder, then analyse and export the whole study."""
+        if self.is_running():
+            return
+        design = self._design()
+        if design is None:
+            return
+        n = len(design.included())
+        if n == 0:
+            QMessageBox.information(self._window, "Export study",
+                                    "No recording is included in the study design.")
+            return
+        parent = QFileDialog.getExistingDirectory(
+            self._window, "Export study into…", str(self._parameters().output_dir))
+        if not parent:
+            return
+        stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M")
+        out_dir = Path(parent) / f"study_{design.folder.name}_{stamp}"
+
+        self._progress = QProgressDialog(f"Analysing {n} recordings…", "Cancel", 0, n,
+                                         self._window)
+        self._progress.setWindowTitle("Export study")
+        self._progress.setWindowModality(Qt.WindowModality.WindowModal)
+        self._progress.setMinimumDuration(0)
+
+        self._thread = QThread(self)
+        settings = self._parameters()
+        self._worker = StudyExportWorker(design, settings.to_dict(), settings.cache_dir,
+                                         out_dir)
+        self._worker.moveToThread(self._thread)
+        self._thread.started.connect(self._worker.run)
+        self._worker.progress.connect(self._on_progress)
+        self._worker.finished.connect(self._on_finished)
+        self._worker.failed.connect(self._on_failed)
+        self._progress.canceled.connect(self._worker.cancel)
+        self._thread.start()
+
+    def _on_progress(self, done: int, total: int, name: str) -> None:
+        if self._progress is not None:
+            self._progress.setMaximum(total)
+            self._progress.setValue(done)
+            self._progress.setLabelText(f"Analysing {name}…" if name
+                                        else "Writing tables and plots…")
+
+    def _finish(self) -> None:
+        if self._progress is not None:
+            self._progress.reset()
+            self._progress = None
+        if self._thread is not None:
+            self._thread.quit()
+            self._thread.wait()
+            self._thread = None
+        self._worker = None
+
+    def _on_finished(self, out_dir: Path, results) -> None:
+        self._finish()
+        warnings = results.warnings()
+        text = (f"Analysed {len(results.ok)} of {len(results.design.included())} included "
+                f"recordings.\nWritten to:\n{out_dir}")
+        if warnings:
+            text += "\n\nWarnings (also in design.json):\n" + "\n".join(
+                f"• {w}" for w in warnings[:12])
+            if len(warnings) > 12:
+                text += f"\n… and {len(warnings) - 12} more."
+        logger.info(f"Study exported to {out_dir}")
+        QMessageBox.information(self._window, "Export study", text)
+
+    def _on_failed(self, message: str) -> None:
+        self._finish()
+        QMessageBox.critical(self._window, "Export study", f"The export failed:\n{message}")

@@ -15,6 +15,7 @@ holds the everyday commands, and every tab has its own shade of blue.
 """
 from __future__ import annotations
 
+import sys
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -80,6 +81,7 @@ RIBBON: tuple[RibbonTabSpec, ...] = (
     RibbonTabSpec("home", "spectHR", "primary", (
         RibbonGroupSpec("Settings", ("settings_load", "settings_save", "settings_edit")),
         RibbonGroupSpec("Data", ("directories",)),
+        RibbonGroupSpec("Study", ("study_design", "export_study")),
         RibbonGroupSpec("Export", ("export_results", "export_plots")),
     )),
     RibbonTabSpec("preprocess", "Preprocess", "primary_light", (
@@ -101,12 +103,20 @@ RIBBON: tuple[RibbonTabSpec, ...] = (
     )),
 )
 
-#: The menu bar, left to right: ``(title, items)``.
+#: Whether to build a menu bar.  The ribbon carries every command, so on
+#: Windows and Linux a menu bar would only repeat it and cost a row of window
+#: space.  macOS keeps a native one: it lives in the system's global menu bar
+#: (no window space) and is where Mac users look for Quit, About and the
+#: window's commands.
+NATIVE_MENU_BAR: bool = sys.platform == "darwin"
+
+#: The menu bar (macOS), left to right: ``(title, items)``.
 MENUS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("&Settings", ("settings_load", SEPARATOR, "settings_edit", "settings_save",
                    SEPARATOR, "directories", SEPARATOR, "quit")),
     ("&Data", ("export_results", "export_plots", SEPARATOR, "reload_raw",
                "invert_ecg", "retrigger", "retrigger_epoch")),
+    ("S&tudy", ("study_design", "export_study")),
     ("&View", (DOCKS, SEPARATOR, LAYOUTS)),
     ("&Help", ("docs", "releases", SEPARATOR, "about")),
 )
@@ -132,7 +142,11 @@ def build_commands(window: "MainWindow") -> None:
     layout_menu = QMenu("&Layout", window)
     window._perspective_menu = PerspectiveMenu(window, window._dock_manager, layout_menu)
 
-    _build_menus(window, layout_menu)
+    # Shortcuts work for every command whether or not a menu shows it (Quit,
+    # Ctrl+Q, is on no ribbon tab): the window itself owns all the actions.
+    window.addActions([*window._actions.values(), *window._view_actions.values()])
+    if NATIVE_MENU_BAR:
+        _build_menus(window, layout_menu)
     window._ribbon = _build_ribbon(window, layout_menu)
 
 

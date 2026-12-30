@@ -60,6 +60,10 @@ This is a living wish list with rationale, not a commitment. Items move to
   spectHR version; dock-figure PDF export; one workspace settings file;
   persisted dock perspectives; headless use through
   `spectHR.dataset.load_recording`.
+* **Studies:** a study design (person, session, group, included per recording,
+  epoch labels as the within factor) and a one-step study export with long
+  and wide tables, grand averages over persons, grand-average spectra and
+  plots.
 * **Validation:** the `specthr-bench` package in the
   [spectHR-paper](https://github.com/markspan/spectHR-paper) repository
   (agreement with NeuroKit2 and Kubios, detection, flagging, robustness,
@@ -160,11 +164,13 @@ SBP series.
 
 ## Tier 3: workflow and methodology (drives adoption)
 
-### 3.1 Batch / group processing in the interface
+### 3.1 Study statistics
 
-Run a folder of recordings under one settings file, producing one long-format
-results table (a row per participant by epoch). Scripts can already do this
-with `load_recording` and `epochs_table`; the interface cannot. *Effort:* M.
+The study export writes long-format tables ready for R / JASP and grand
+averages; a next step is a report of the design with basic inferential
+statistics per metric (repeated-measures and mixed designs), in the spirit of
+Alakazam's study reports, while inference stays the analyst's call.
+*Effort:* M–L.
 
 ### 3.2 PDF analysis report
 
@@ -212,8 +218,7 @@ reproducible from the file alone, in the CSV as well as the HDF5.
 3. **ICG:** X-point and LVET (M), then SV/CO/TPR (L, needs Z0 and constants).
 4. **Coupling and BP:** sequence-method BRS (2.2) and BP variability (2.3).
 5. **Higher ceiling:** event-related phasic response (1.3); entropy (2.1).
-6. **Adoption:** batch processing in the interface (3.1), PDF report (3.2),
-   EDR (3.3).
+6. **Adoption:** study statistics (3.1), PDF report (3.2), EDR (3.3).
 
 ---
 

@@ -44,6 +44,7 @@ __all__ = [
     "PIPELINE",
     "preprocess",
     "load_recording",
+    "cache_path",
 ]
 
 
@@ -51,7 +52,19 @@ __all__ = [
 _PROCESSED_SUFFIXES = frozenset({".pkl"})
 
 
-def load_recording(path: str | Path, params=None) -> Session:
+def cache_path(cache_dir: str | Path, raw_path: str | Path) -> Path:
+    """Where the analyst's edited session of *raw_path* is kept.
+
+    ``<cache_dir>/<file name>.pkl``: the interface writes the processed
+    session there whenever beats or epochs are edited, and loads it instead of
+    the raw file next time.  One convention for the interface and for scripts
+    (a study export uses the edited version of every recording).
+    """
+    return Path(cache_dir) / (Path(raw_path).name + ".pkl")
+
+
+def load_recording(path: str | Path, params=None, *,
+                   cache_dir: str | Path | None = None) -> Session:
     """Load *path* and condition it exactly as the app does.
 
     A raw recording goes through :data:`PIPELINE`; a cached ``.pkl`` session
@@ -59,10 +72,18 @@ def load_recording(path: str | Path, params=None) -> Session:
     the analyst's R-peak edits), and re-running the pipeline would, for one,
     flip an already-corrected ECG a second time.
 
+    With *cache_dir*, the analyst's edited session of *path* (see
+    :func:`cache_path`) is returned when one exists, exactly as the interface
+    opens it.
+
     *params* is a :class:`~spectHR.config.WorkspaceView`, a workspace
     ``dict`` or ``None`` for the defaults.
     """
     path = Path(path)
+    if cache_dir is not None:
+        edited = cache_path(cache_dir, path)
+        if edited.is_file():
+            return load(edited)
     session = load(path)
     if path.suffix.lower() in _PROCESSED_SUFFIXES:
         return session

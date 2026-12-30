@@ -16,6 +16,7 @@ import sys
 import tempfile
 
 _DRIVER = r"""
+import sys
 import tempfile
 import numpy as np
 from PySide6.QtCore import QCoreApplication, QSettings, QStandardPaths
@@ -74,11 +75,16 @@ assert set(w._actions) == {a.key for a in ACTIONS}
 for spec in ACTIONS:
     assert callable(getattr(w, spec.slot)), spec.slot
 placed = {item for tab in RIBBON for g in tab.groups for item in g.items}
-menu_actions = {a for m in w.menuBar().actions() if m.menu() for a in m.menu().actions()}
 for key, action in w._actions.items():
-    assert key in placed or action in menu_actions, f"{key} is in neither ribbon nor menus"
+    # On the ribbon, or at least reachable through its shortcut (Quit).
+    assert key in placed or not action.shortcut().isEmpty(), f"{key} is unreachable"
+    assert action in w.actions(), f"{key}: its shortcut would not fire"
 
-assert [m.text() for m in w.menuBar().actions()] == ["&Settings", "&Data", "&View", "&Help"]
+# No menu bar off macOS: the ribbon carries every command.
+from spectUI.commands import NATIVE_MENU_BAR
+assert NATIVE_MENU_BAR == (sys.platform == "darwin")
+if not NATIVE_MENU_BAR:
+    assert not w.menuBar().actions()
 assert w._actions["settings_save"].shortcut() == QKeySequence("Ctrl+S")
 assert "Ctrl+S" in w._actions["settings_save"].toolTip()
 

@@ -23,6 +23,7 @@ from __future__ import annotations
 
 from spectUI.theme.palette import (
     CATEGORICAL,
+    GRAND_AVERAGE,
     PALETTE,
     SIGNALS,
     Palette,
@@ -30,12 +31,14 @@ from spectUI.theme.palette import (
     categorical,
     contrast_text,
     epoch_colours,
+    grand_average_colour,
     log_level_colours,
     rgba,
 )
 
 __all__ = [
     "CATEGORICAL",
+    "GRAND_AVERAGE",
     "PALETTE",
     "SIGNALS",
     "Palette",
@@ -44,6 +47,7 @@ __all__ = [
     "categorical",
     "contrast_text",
     "epoch_colours",
+    "grand_average_colour",
     "log_level_colours",
     "rgba",
 ]

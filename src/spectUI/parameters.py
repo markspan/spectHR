@@ -26,6 +26,7 @@ from pathlib import Path
 
 from platformdirs import user_cache_dir, user_documents_dir
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QBrush, QColor
 from PySide6.QtWidgets import QTreeWidget, QTreeWidgetItem
 
 from spectHR.config import WorkspaceView
@@ -319,23 +320,26 @@ class Parameters(WorkspaceView):
 
 
 # ---------------------------------------------------------------------------
-# File-tree helper
+# Workspace list
 # ---------------------------------------------------------------------------
-
-_FILE_CATEGORIES: tuple[tuple[str, tuple[str, ...]], ...] = (
-    ("XDF Files",         ("*.xdf", "*.XDF")),
-    ("VAMS EDF Files",    ("*.edf", "*.EDF")),
-    ("CARSPAN EVT Files", ("*.EVT", "*.evt")),
-    ("RR Text Files",     ("*.txt", "*.TXT")),
-)
 
 
 def populate_tree(tree: QTreeWidget, data_dir: Path) -> None:
-    """Populate *tree* with recording files found in *data_dir*.
+    """List every file in *data_dir* that spectHR can read, as one sorted list.
 
-    Files are grouped by type; each item carries ``Qt.UserRole``
-    metadata so a double-click handler can load the file.
+    The list comes from the loader registry
+    (:func:`spectHR.dataset.loaders.readable_files`), so a new loader's files
+    appear without changing this code; a CARSPAN ``.nff`` is listed only when
+    its ``.evt`` is absent, since opening the ``.evt`` reads it.  The folder is
+    also the study: each item's tooltip shows its format and its study entry
+    (person, session, group), and a recording excluded from the study is shown
+    muted.  Each item carries ``Qt.UserRole`` data
+    ``{"type": "dataset", "filename": ...}`` for the open / context handlers.
     """
+    from spectHR.dataset.loaders import loader_for
+    from spectHR.study import StudyDesign
+    from spectUI.theme import PALETTE
+
     tree.clear()
     tree.setHeaderHidden(True)
 
@@ -344,23 +348,33 @@ def populate_tree(tree: QTreeWidget, data_dir: Path) -> None:
         item.setFlags(Qt.ItemIsEnabled)
         return
 
-    for category, patterns in _FILE_CATEGORIES:
-        files: list[Path] = sorted(
-            {f for pat in patterns for f in data_dir.glob(pat)},
-            key=lambda p: p.name.lower(),
-        )
-        if not files:
-            continue
+    try:
+        design = StudyDesign.load(data_dir)
+    except (OSError, ValueError):   # an unreadable design file must not hide the data
+        design = None
+    entries = {e.file: e for e in design.entries} if design else {}
+    files = [data_dir / e.file for e in design.entries] if design else []
+    if not files:
+        item = QTreeWidgetItem(tree, ["No readable recordings in this folder"])
+        item.setFlags(Qt.ItemIsEnabled)
+        return
 
-        header = QTreeWidgetItem(tree, [category])
-        header.setFlags(Qt.ItemIsEnabled)
-        font = header.font(0)
-        font.setBold(True)
-        header.setFont(0, font)
-
-        for f in files:
-            item = QTreeWidgetItem(header, [f.name])
-            item.setData(0, Qt.UserRole, {"type": "dataset", "filename": str(f)})
-            item.setToolTip(0, str(f))
-
-        header.setExpanded(True)
+    muted = QBrush(QColor(PALETTE.text_muted))
+    for path in files:
+        item = QTreeWidgetItem(tree, [path.name])
+        item.setData(0, Qt.UserRole, {"type": "dataset", "filename": str(path)})
+        spec = loader_for(path)
+        lines = [spec.label if spec else path.suffix, str(path)]
+        entry = entries.get(path.name)
+        if entry is not None:
+            role = [f"person {entry.person}"]
+            role += [f"session {entry.session}"] if entry.session else []
+            role += [f"group {entry.group}"] if entry.group else []
+            lines.append("Study: " + ", ".join(role))
+            if not entry.included:
+                lines.append("Excluded from the study")
+                item.setForeground(0, muted)
+                font = item.font(0)
+                font.setItalic(True)
+                item.setFont(0, font)
+        item.setToolTip(0, "\n".join(lines))

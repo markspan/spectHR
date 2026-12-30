@@ -71,6 +71,8 @@ class Icon(StrEnum):
     DIRECTORIES = "directories"
     EXPORT_RESULTS = "export_results"
     EXPORT_PLOTS = "export_plots"
+    STUDY_DESIGN = "study_design"
+    STUDY_EXPORT = "study_export"
     LAYOUT = "layout"
     # Preprocessing
     RELOAD = "reload"

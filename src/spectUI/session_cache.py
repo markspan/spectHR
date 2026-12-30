@@ -15,13 +15,11 @@ from __future__ import annotations
 import pickle
 from pathlib import Path
 
+from spectHR.dataset import cache_path
 from spectHR.logger import logger
 from spectHR.session import Session
 
-
-def cache_path(cache_dir: Path, raw_path: Path) -> Path:
-    """Cache pickle path for a raw recording: ``<cache_dir>/<name>.pkl``."""
-    return Path(cache_dir) / (raw_path.name + ".pkl")
+__all__ = ["cache_path", "write_session_cache"]
 
 
 def write_session_cache(session: Session, path: Path) -> bool:

@@ -76,6 +76,7 @@ from spectUI.perspectives import (
 from spectUI.plot_worker import DockScheduler
 from spectUI.session_loader import SessionLoader, session_summary
 from spectUI.settings import AppSettings
+from spectUI.study_controller import StudyController
 from spectUI.theme import apply_theme
 from spectUI.theme.qt_style import style_dock_manager
 from spectUI.widgets.log_widget import LogWidget
@@ -128,6 +129,11 @@ class MainWindow(QMainWindow):
         self._loader = SessionLoader(self)
         self._loader.loaded.connect(self._on_session_loaded)
         self._loader.failed.connect(self._on_load_failed)
+
+        # The Study commands (design dialog, study export on a worker thread).
+        self._study = StudyController(self, lambda: self._parameters)
+        self._study.design_changed.connect(
+            lambda: populate_tree(self._tree, self._parameters.data_dir))
 
         # Debounced "data changed → save edited Session to the cache" timer.
         self._cache_timer = QTimer(self)
@@ -452,6 +458,14 @@ class MainWindow(QMainWindow):
             return
         self._coordinator.ensure_ready([results])
         results.export()
+
+    def edit_study_design(self) -> None:
+        """Edit who each recording in the data folder is (Study menu)."""
+        self._study.edit_design()
+
+    def export_study(self) -> None:
+        """Analyse and export every included recording of the study (Study menu)."""
+        self._study.export()
 
     def export_plots(self) -> None:
         """Ask for a folder, then export the open dock plots into it."""

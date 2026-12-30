@@ -15,7 +15,7 @@ if TYPE_CHECKING:
     from spectHR.session import Session
 
 
-@register_loader(".txt")
+@register_loader(".txt", label="Polar ECG text")
 def load_polar_raw_csv(path: Path, **kwargs) -> "Session":
     """Load a raw Polar ECG CSV export as a Session.
 

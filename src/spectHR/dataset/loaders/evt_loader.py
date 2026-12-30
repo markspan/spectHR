@@ -20,7 +20,7 @@ _IBI_SCALE_TO_SECONDS = 10_000.0
 _BP_SCALE_TO_MMHG = 10.0
 
 
-@register_loader(".evt")
+@register_loader(".evt", label="CARSPAN events")
 def load_evt(path: Path, **kwargs: Any) -> "Session":
     """Load a CARSPAN .evt file (+ paired .nff if present) as a Session."""
     from spectHR.dataset.loaders._epochs import build_epochs

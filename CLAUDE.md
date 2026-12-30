@@ -151,8 +151,10 @@ The look follows the sister project [Alakazam](https://github.com/markspan/alaka
 - **Commands: `actions.py` → `commands.py` → `ribbon.py`.** A new command is an
   `ActionSpec` in `actions.py` (text, ribbon label, icon, shortcut, slot name,
   `needs_session`) plus a `MainWindow` method; place it by adding its key to
-  `RIBBON` and/or `MENUS` in `commands.py`. One `QAction` backs the menu entry,
-  the ribbon button and the shortcut. `ribbon.py` is generic (no spectHR
+  `RIBBON` (and `MENUS`) in `commands.py`. One `QAction` backs the ribbon
+  button, the shortcut and, on macOS only (`NATIVE_MENU_BAR`), the menu entry:
+  Windows and Linux have no menu bar, so every command must be on the ribbon
+  or reachable by its shortcut (`tests/test_ribbon_qt.py` checks). `ribbon.py` is generic (no spectHR
   knowledge). Dock icons / short ribbon labels: `DOCK_ICONS` /
   `DOCK_SHORT_LABELS` in `docks.py`.
 
@@ -176,6 +178,22 @@ apply_breath_phases        # INH/EXH from resp; per-epoch accel PCA when configu
 
 `recompute_breath_phases` re-runs breath detection when the respiration
 setting changes at runtime.
+
+## Studies (`spectHR/study/`, `spectUI/study_controller.py`)
+
+The data folder is the study: the workspace list shows every file with a
+registered loader (`dataset.loaders.readable_files`; a `.nff` is hidden when
+its `.evt` partner is present). `StudyDesign` keeps, in `spectHR-study.json`
+next to the recordings, each recording's person (default: file stem),
+session, group and `included` flag (Alakazam's subject-table semantics: a
+blank group never excludes). The within-subjects factor is the epoch labels.
+`run_study` loads each included recording with
+`load_recording(..., cache_dir=...)`, so the analyst's edited session
+(`dataset.cache_path`) wins over the raw file; `aggregate.py` averages a
+person's recordings within a cell before averaging over persons;
+`export_study` writes the CSVs and JSON. The interface draws the PDFs
+(`spectUI/study_plots.py`, warm `GRAND_AVERAGE` theme colours) and runs the
+export on a worker thread (`StudyController`).
 
 ## Settings: one file, manual save
 

@@ -250,7 +250,7 @@ def _vuams_label(code: str, cfg: dict[str, str]) -> str:
 
 # ---------------------------------------------------------------------------
 
-@register_loader(".edf")
+@register_loader(".edf", label="EDF (VU-AMS)")
 def load_edf(path: Path, **kwargs) -> Session:
     """
     Load a VU-AMS EDF / EDF+C export.

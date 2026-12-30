@@ -18,7 +18,7 @@ _MISSING_SENTINEL = -1
 _ECG_SCALE = 40.0
 
 
-@register_loader("._csv")
+@register_loader("._csv", label="Harness CSV")
 def load_harness_raw_csv(path: Path, **kwargs) -> "Session":
     """Load raw ECG data from the Harness CSV format as a Session.
 

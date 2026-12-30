@@ -34,6 +34,7 @@ This project is a work in progress. Blood-pressure support (calibration, beat-by
 - [Step 6, Track band power over time (Profiles tab)](#step-6-track-band-power-over-time-profiles-tab)
 - [Step 7, Examine input → HR coupling: RSA and baroreflex (Transfer tab)](#step-7-examine-input--hr-coupling-rsa-and-baroreflex-transfer-tab)
 - [Step 8, Export your results (Results tab)](#step-8-export-your-results-parameters-tab)
+- [Step 9, Analyse the whole study (Study)](#step-9-analyse-the-whole-study-study)
 
 </details>
 
@@ -228,7 +229,7 @@ In short: use ms²/Hz when you care about the absolute size of the millisecond f
 ## Getting started
 
 1. Launch the application. On first run it creates a default settings file, `~/workspace.json`, holding both the analysis parameters and your working directories (defaulting to a folder under Documents).
-2. Click **Directories** on the ribbon (or **Settings → Directories…**) to point spectHR at the folder where your data files live, then **Save settings** (Ctrl+S) to keep it. Settings persist between sessions only when you save them.
+2. Click **Directories** on the ribbon to point spectHR at the folder where your data files live, then **Save settings** (Ctrl+S) to keep it. Settings persist between sessions only when you save them.
 3. Your files appear in the tree on the left. Click one to load it.
 4. Work through the tabs from left to right: clean the ECG, define your epochs, then read the results.
 
@@ -242,14 +243,14 @@ Across the top runs the **ribbon**, a command bar in the style of the sister pro
 
 | Ribbon tab | What it holds |
 |-----|------------------|
-| **SPECTHR** | Load, save and edit the analysis settings; choose the data directories; export the results table and the plots |
+| **SPECTHR** | Load, save and edit the analysis settings; choose the data directories; edit the study design and export the whole study; export the results table and the plots |
 | **PREPROCESS** | Retrigger the R-tops (whole recording or per epoch), invert the ECG polarity, reload the raw recording |
 | **VIEW** | One button per panel: lit while the panel is open, greyed out when the recording lacks its channel; plus the saved **Layouts** |
 | **HELP** | Documentation, the releases page and the About box |
 
-Every ribbon command is also in the menu bar, with the same keyboard shortcut (shown in its tooltip). Commands that need a recording stay disabled until one is loaded.
+Every command has its keyboard shortcut (shown in its tooltip), and commands that need a recording stay disabled until one is loaded. The ribbon replaces the menu bar on Windows and Linux; on macOS the same commands are also in the system menu bar, where Mac users expect Quit and About. In this guide, **Settings → Edit settings** means the **Edit** button in the ribbon's **Settings** group.
 
-Below the ribbon the window is divided into two areas. On the left is a narrow **file tree** listing all datasets in your configured data folder. On the right is the main **analysis area**, organised into tabs (those that need a channel the recording lacks, Blood Pressure, Transfer, stay disabled):
+Below the ribbon the window is divided into two areas. On the left is the **workspace list**: every file in your data folder that spectHR can read (whatever its format), in one list. A CARSPAN `.nff` is listed only when its `.evt` is absent, since opening the `.evt` reads it. The data folder is also your study: hover a file to see its format and study entry; recordings excluded from the study are shown muted. On the right is the main **analysis area**, organised into tabs (those that need a channel the recording lacks, Blood Pressure, Transfer, stay disabled):
 
 | Tab | What you do there |
 |-----|------------------|
@@ -285,7 +286,7 @@ All changes are saved automatically to the cache file when you leave the tab.
 <details>
 <summary>Tip</summary>
 
-Right-clicking a file gives you **Reload raw**, **Invert ECG polarity** and **Retrigger R-tops** (whole recording or per epoch). The same commands are on the ribbon's **PREPROCESS** tab and in the **Data** menu.
+Right-clicking a file gives you **Reload raw**, **Invert ECG polarity** and **Retrigger R-tops** (whole recording or per epoch). The same commands are on the ribbon's **PREPROCESS** tab.
 
 </details>
 
@@ -393,7 +394,7 @@ Switch between them with `input_signal` in Transfer Settings; everything downstr
 
 > **Note on spectral BRS.** Blood pressure and heart rate drive each other in a closed loop, so the transfer function $H = \text{IBI} / \text{BP}$ is technically an open-loop approximation of a closed-loop system. This is inherent to the cross-spectral method and is shared by all single-channel spectral BRS estimators. [Robbe et al. (1987)](#ref-robbe1987) validated this approximation together with the 0.5 coherence gate used here. Interpret BRS values as estimates of spontaneous baroreflex gain, not as a direct open-loop measurement.
 
-The tab is enabled when the recording carries a **blood-pressure or respiration** channel; with neither, the View-menu entry is greyed out and trying to open it pops a message explaining why. The default input is `bp_sys`; on a recording that has respiration but no blood pressure the dock automatically falls back to `rsp` so the view still populates (you can still set `input_signal` explicitly in Transfer Settings).
+The tab is enabled when the recording carries a **blood-pressure or respiration** channel; with neither, its button on the ribbon's View tab is greyed out and trying to open it pops a message explaining why. The default input is `bp_sys`; on a recording that has respiration but no blood pressure the dock automatically falls back to `rsp` so the view still populates (you can still set `input_signal` explicitly in Transfer Settings).
 
 Each active epoch gets one **Bode tile** with three stacked panels sharing the frequency x-axis:
 
@@ -760,11 +761,44 @@ with h5py.File("P01.h5", "r") as f:
 ---
 </details>
 
+### Step 9: Analyse the whole study (Study)
+
+Once every recording has been checked, analyse the study as a whole. Put all of the study's recordings in one folder (the data folder), and spectHR treats that folder as the study.
+
+**Study design.** Click **Study design** on the ribbon's spectHR tab. Every recording spectHR can read in the folder gets a row:
+
+| Column | Meaning |
+|---|---|
+| **Include** | Whether the recording is analysed. Clear it to leave a recording out; everything is included until you say otherwise. |
+| **Person** | The participant the recording belongs to. It starts as the file name, so every recording is its own person; give two recordings the same person when they are the same participant measured twice. |
+| **Session** | The visit or day (`pre`, `post`), or blank. |
+| **Group** | The between-subjects group, or blank. A blank group never excludes anyone: leaving every group blank is a within-subjects study. |
+
+The within-subjects factor is not typed in: it is the recordings' own **epoch labels**, so name the epochs consistently across recordings (`baseline`, `task`, `recovery`). The dialog summarises the design as you type and warns about things to see before trusting a grand average: a person in two groups, a person with two recordings in one session, a group or session with a single person. The design is saved as `spectHR-study.json` next to the recordings, so it travels with the data. This is the study model of the sister project [Alakazam](https://github.com/markspan/alakazam), so the two tools describe a study alike.
+
+**Export study** (Ctrl+Alt+E) asks for a folder and analyses every included recording with the current settings, on a background thread you can cancel. A recording you have edited (corrected beats, changed epochs) is analysed in its edited form, exactly as it opens in spectHR; the others are loaded and preprocessed from the raw file. A recording that fails is reported, not allowed to stop the run. The export folder (`study_<folder>_<date>`) holds:
+
+| File | Contents |
+|---|---|
+| `metrics_long.csv` | One row per recording, epoch and metric: the format R (`lme4`, `afex`), JASP and pandas expect for mixed models |
+| `metrics_wide.csv` | One row per recording and epoch, one column per metric |
+| `grand_averages.csv` | Per group, session, epoch and metric: n, mean, SD, SEM, median, min and max over **persons** |
+| `grand_average_spectra.csv` | Per group, session and epoch: the mean and SEM spectrum over persons |
+| `grand_average_spectra.pdf` | Those spectra, one panel per group and session, one line per epoch |
+| `grand_average_metrics.pdf` | Every metric's mean ± SEM across the epochs, one line per group and session |
+| `columns.csv` | Each metric's label, unit, family, required channels and description |
+| `recordings.csv` | Every recording: its design entry, status, whether its edited version was used, any error |
+| `design.json`, `provenance.json` | The design with its warnings; the spectHR version, the settings and the time |
+
+A person's recordings in one cell (say two runs of the same session) are averaged first, so each person counts once in a grand average; SDs there are the between-person spread (divisor n − 1). An epoch label that only some recordings have is averaged over those recordings and flagged in the warnings. Grand-average plots use warm, red-led colours, so a study-level plot is never mistaken for a single recording's.
+
+From Python, the same study runs with `spectHR.study` (`StudyDesign.load`, `run_study`, `export_study`).
+
 ## Configuring the analysis
 
-All settings, the analysis parameters **and** the working directories, live in one `~/workspace.json` file, editable through the **Settings** menu.
+All settings, the analysis parameters **and** the working directories, live in one `~/workspace.json` file, editable through the **Settings** group on the ribbon.
 
-**Settings → Directories…** (the ribbon's **Directories** button) changes the three folder paths (data, cache, export).
+The ribbon's **Directories** button changes the three folder paths (data, cache, export).
 
 **Settings → Edit settings** is a tabbed dialog:
 
@@ -787,11 +821,11 @@ spectHR reads `.xdf` files from [LabStreamingLayer](https://github.com/sccn/labs
 
 ### Polar .txt
 
-The plain-text RR-interval export format from the Polar app. See `ExampleData/`.
+Polar's raw ECG export: semicolon-separated `timestamp [ms]` and `ecg [uV]` columns. R-peaks are detected from the ECG. See `ExampleData/`.
 
 ### CARSPAN .evt / .nff
 
-CARSPAN event files. If an `.nff` file with the same base name is present, spectHR loads **every channel** it contains, ECG, respiration, and blood pressure, keyed by the channel labels in the file header. In that case the R-peak timestamps from the `.evt` file are authoritative: the ECG is filtered for display but R-peaks are **not** re-detected from it (the loader sets `rtops_locked` on the resulting `CardioSeries`). An uncalibrated blood-pressure channel is converted to mmHg using the workspace [Calibration](#configuring-the-analysis) setting (see [Blood Pressure](#blood-pressure)).
+CARSPAN event files. If an `.nff` file with the same base name is present, spectHR loads **every channel** it contains, ECG, respiration, and blood pressure, keyed by the channel labels in the file header. In that case the R-peak timestamps from the `.evt` file are authoritative: the ECG is filtered for display but R-peaks are **not** re-detected from it (beat detection is skipped for a recording that already carries beats). An uncalibrated blood-pressure channel is converted to mmHg using the workspace [Calibration](#configuring-the-analysis) setting (see [Blood Pressure](#blood-pressure)).
 
 ### VU-AMS EDF / EDF+C
 

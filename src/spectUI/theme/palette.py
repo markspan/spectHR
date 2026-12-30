@@ -144,6 +144,21 @@ CATEGORICAL: tuple[str, ...] = (
 )
 
 
+#: Line colours for grand averages (study results): a warm, red-led set, so a
+#: study-level plot is recognisable at a glance and never mistaken for one
+#: recording's plot (those use :data:`CATEGORICAL`).  Starts with the accent
+#: red of the icons; light and dark steps alternate so neighbours stay apart.
+GRAND_AVERAGE: tuple[str, ...] = (
+    "#d0454a",  # accent red
+    "#7a1f2b",  # deep wine
+    "#e8875a",  # coral
+    "#a8323e",  # brick
+    "#c9970d",  # amber
+    "#5e2a4f",  # plum
+    "#e0a3a6",  # rose
+)
+
+
 #: The shared instances every widget reads from.
 PALETTE = Palette()
 SIGNALS = SignalColours()
@@ -152,6 +167,11 @@ SIGNALS = SignalColours()
 def categorical(index: int) -> str:
     """The *index*-th qualitative colour, cycling when it runs out."""
     return CATEGORICAL[index % len(CATEGORICAL)]
+
+
+def grand_average_colour(index: int) -> str:
+    """The *index*-th grand-average line colour, cycling when it runs out."""
+    return GRAND_AVERAGE[index % len(GRAND_AVERAGE)]
 
 
 def epoch_colours(epoch_names) -> dict[str, str]:

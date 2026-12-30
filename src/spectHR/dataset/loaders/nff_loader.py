@@ -260,7 +260,7 @@ def _load_nff_samples(path: Path) -> tuple[dict[str, "Samples"], dict[str, bool]
     return samples, calibrated
 
 
-@register_loader(".nff")
+@register_loader(".nff", label="CARSPAN signals", companion_of=".evt")
 def load_nff_session(path: Path, **kwargs) -> "Session":
     """Load a standalone .nff file as a :class:`~spectHR.session.Session`.
 
