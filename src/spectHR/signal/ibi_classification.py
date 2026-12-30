@@ -26,9 +26,9 @@ def classify_ibi(
     ibi_sec: np.ndarray,
     labels: np.ndarray,
     *,
-    window_length: int   = 51,
-    n_std:         float = 4.0,
-    max_ibi_sec:   float = 2.0,
+    window_length: int   = 20,
+    n_std:         float = 3.0,
+    max_ibi_sec:   float = 2.5,
 ) -> None:
     """Classify inter-beat intervals and write beat labels in-place.
 
@@ -57,14 +57,15 @@ def classify_ibi(
         computation. When ``N < window_length``, global statistics are
         used instead (short-series fallback).
         Loaded from ``workspace["CardioParameters"]["IbiClassification"]
-        ["window_length"]``. Default 51.
+        ["window_length"]``. Default 20, the application default
+        (:class:`~spectHR.config.CardioParams`; a test keeps them equal).
     n_std : float
         Threshold width in standard deviations: ``mean ± n_std * std``
-        defines the S/L boundaries. Default 4.0.
+        defines the S/L boundaries. Default 3.0.
     max_ibi_sec : float
         Absolute ceiling in seconds. IBIs longer than this are labeled
         ``"TL"`` before rolling statistics are computed, so large
-        artefacts do not distort the local thresholds. Default 2.0.
+        artefacts do not distort the local thresholds. Default 2.5.
 
     Algorithm
     ---------

@@ -1833,7 +1833,7 @@ Bauer, A., Kantelhardt, J.W., Barthel, P., Schneider, R., Mäkikallio, T., Ulm, 
 Bendat, J.S., & Piersol, A.G. (2010). *Random Data: Analysis and Measurement Procedures* (4th ed.). Hoboken, NJ: Wiley. (Reverse-arrangements test for stationarity.)
 
 <a id="ref-berntson2004"></a>
-Berntson, G.G., Norman, G.J., Hawkley, L.C., & Cacioppo, J.T. (2004). Cardiac autonomic balance versus cardiac regulatory capacity. *Psychophysiology*, 45(4), 643–652. https://doi.org/10.1111/j.1469-8986.2008.00652.x
+Berntson, G.G., Norman, G.J., Hawkley, L.C., & Cacioppo, J.T. (2008). Cardiac autonomic balance versus cardiac regulatory capacity. *Psychophysiology*, 45(4), 643–652. https://doi.org/10.1111/j.1469-8986.2008.00652.x
 
 <a id="ref-billman2013"></a>
 Billman, G.E. (2013). The LF/HF ratio does not accurately measure cardiac sympatho-vagal balance. *Frontiers in Physiology*, 4, 26. https://doi.org/10.3389/fphys.2013.00026

@@ -34,7 +34,7 @@ classification all stay exactly as they are.
 |---|---|---|---|
 | R-peak detection | `scipy.find_peaks` (height = median + 1.5·σ) on a prefiltered ECG, **plus sub-sample timing interpolation**; then manual correction | `signal/rpeak.py` | ✅ fit for purpose; sub-sample timing a real strength (see §1) |
 | ECG polarity | skewness of 5-20 Hz band-passed signal, peak-prominence tiebreaker | `signal/ecg.py` | ✅ sound |
-| IBI classification | centred rolling window (default 51 beats, 4σ), T/TL excluded from own stats, SL / SNS morphology heuristics, **no silent interpolation** | `signal/ibi_classification.py` | ✅ correct design (see §2) |
+| IBI classification | centred rolling window (default 20 beats, ±3σ), T/TL excluded from own stats, SL / SNS morphology heuristics, **no silent interpolation** | `signal/ibi_classification.py` | ✅ correct design (see §2) |
 | PSD, Welch | 4 Hz cubic resample → `scipy.welch`; optional VU-DAMS quadratic window | `analysis/psd/_welch.py` | ✅ standard |
 | PSD, CARSPAN (events / ibi-amplitude) | native DFT on the true event grid, Eq. 3.19 / 3.21 | `analysis/psd/_carspan.py` | ✅ faithful |
 | PSD, Lomb-Scargle | direct periodogram on unevenly-sampled IBIs | `analysis/psd/_lombscargle.py` | ✅ SOTA for uneven sampling |
@@ -102,7 +102,7 @@ extension, not a correction of a deficiency.
 analyst-in-the-loop artefact classifier, and for this tool that is the *right*
 design, not a compromise. Its strengths are real and specific:
 
-- **Local adaptivity.** A centred rolling window (default 51 beats) gives local
+- **Local adaptivity.** A centred rolling window (default 20 beats) gives local
   mean/σ thresholds, so it tracks slow rate changes instead of applying one
   global cut-off.
 - **Robust statistics.** T (degenerate) and TL (too-long) intervals are

@@ -93,3 +93,15 @@ def test_next_prev_abnormal_skip_trailing_T():
     assert e.next_abnormal(3.0) is None      # trailing "T" excluded
     assert e.prev_abnormal(5.0) == 3.0
     assert e.prev_abnormal(1.0) is None
+
+
+def test_classifier_defaults_match_the_application_defaults():
+    """Calling the classifier bare classifies as the app does (CardioParams)."""
+    import inspect
+
+    from spectHR.config import CardioParams
+    from spectHR.signal.ibi_classification import classify_ibi
+
+    defaults = {k: p.default for k, p in inspect.signature(classify_ibi).parameters.items()
+                if p.default is not inspect.Parameter.empty}
+    assert defaults == CardioParams().classify_kwargs
