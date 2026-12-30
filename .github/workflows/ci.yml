@@ -2,6 +2,9 @@ name: CI (spectHR)
 
 on:
   push:
+    # A push trigger that lists only tag filters ignores branch pushes, so
+    # the branches must be named for pushes to main to be tested at all.
+    branches: ["**"]
     tags-ignore:
       - "bump"
       - "bump-*"
