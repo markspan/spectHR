@@ -8,14 +8,12 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from spectHR.dataset.loaders.registry import register_loader
 from spectHR.logger import logger
 
 if TYPE_CHECKING:
     from spectHR.session import Session
 
 
-@register_loader(".txt", label="Polar ECG text")
 def load_polar_raw_csv(path: Path, **kwargs) -> "Session":
     """Load a raw Polar ECG CSV export as a Session.
 

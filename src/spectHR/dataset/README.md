@@ -26,7 +26,8 @@ force-imports every loader module so its decorator runs.
 | `.edf` | [`edf_loader.py`](loaders/edf_loader.py) | VU-AMS EDF (ICG + accel) |
 | `.evt` | [`evt_loader.py`](loaders/evt_loader.py) | CARSPAN events (+ companion `.nff` signals) |
 | `.nff` | [`nff_loader.py`](loaders/nff_loader.py) | CARSPAN signal file |
-| `.txt` | [`polar_csv.py`](loaders/polar_csv.py) | Polar raw ECG export (semicolon-separated timestamp and ECG) |
+| `.txt` | [`rr_text.py`](loaders/rr_text.py) | RR-interval list (Kubios-style), or Polar's raw ECG export ([`polar_csv.py`](loaders/polar_csv.py)), told apart by content |
+| `.hea` | [`wfdb_loader.py`](loaders/wfdb_loader.py) | PhysioNet WFDB record (+ its signal file and beat annotations) |
 | `.pkl` | [`pkl_loader.py`](loaders/pkl_loader.py) | cached `Session` (already preprocessed) |
 
 A loader's job is parsing only: produce a `Session` of raw channels. It does no

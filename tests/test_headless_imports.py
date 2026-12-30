@@ -40,6 +40,8 @@ HEADLESS_MODULES = [
     "spectHR.dataset.loaders.evt_loader",
     "spectHR.dataset.loaders.nff_loader",
     "spectHR.dataset.loaders.xdf_loader",
+    "spectHR.dataset.loaders.rr_text",
+    "spectHR.dataset.loaders.wfdb_loader",
     "spectHR.study",
 ]
 

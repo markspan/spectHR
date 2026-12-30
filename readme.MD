@@ -819,9 +819,16 @@ spectHR reads `.xdf` files from [LabStreamingLayer](https://github.com/sccn/labs
 - **Explicit markers**: if any marker stream contains labels beginning with `start <label>` / `stop <label>` (or `end <label>`), those are used to build named epochs in the usual way.
 - **Keyboard stream fallback**: if no explicit start/stop markers are present but a stream named `Keyboard` exists, spectHR builds consecutive, non-overlapping epochs from every marker that ends with `" pressed"`. Each such marker starts a new epoch named by the key that was pressed (the marker text with `" pressed"` stripped). The epoch ends when the next key is pressed, or at the end of the recording for the final epoch. If the same key is pressed more than once its epochs are numbered (`a #1`, `a #2`, …).
 
-### Polar .txt
+### Text files (.txt): RR intervals or Polar ECG
 
-Polar's raw ECG export: semicolon-separated `timestamp [ms]` and `ecg [uV]` columns. R-peaks are detected from the ECG. See `ExampleData/`.
+A `.txt` file is read by its content:
+
+- **RR intervals**, the plain format Kubios HRV and most heart-rate monitors export: one interval per line, or two columns (beat time, interval), separated by spaces, tabs, commas or semicolons; blank lines, `#` comments and a header line are skipped. Intervals with a median above 10 are taken as milliseconds, otherwise seconds (Kubios' rule). The beats are the running sum of the intervals; suspect intervals are flagged by the usual [classification](#ibi-classification). There is no ECG, so the beats cannot be re-detected.
+- **Polar's raw ECG export**: semicolon-separated `timestamp [ms]` and `ecg [uV]` columns. R-peaks are detected from the ECG. See `ExampleData/`.
+
+### PhysioNet WFDB (.hea)
+
+The format of [PhysioNet](https://physionet.org), the open reference data of HRV research (Fantasia, the MIT-BIH databases). Open the `.hea` header; its signal file and the annotation file next to it (`.atr`, `.ecg`, `.qrs` or `.ann`) are read with it, by spectHR's own reader (signal formats 16, 61, 80, 212, 24 and 32). Expert beat annotations become the recording's beats, as CARSPAN's `.evt` beats do, and are not re-detected; every annotation, with its original symbol (`N`, `V`, `A`, …), is kept as an `annotations` event channel. Without an annotation file the beats are detected from the ECG. The ECG lead and a respiration signal are recognised by name; other signals (such as Fantasia's uncalibrated pressure) are shown but not processed.
 
 ### CARSPAN .evt / .nff
 
