@@ -23,17 +23,34 @@ from PySide6.QtWidgets import (
     QDialogButtonBox,
     QHeaderView,
     QLabel,
+    QMessageBox,
+    QPushButton,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
 )
 
+from spectHR.dataset import recording_choices
+from spectHR.dataset.signals import AUTO, DETECT, ROLE_TITLES, ROLES, SignalSelection
 from spectHR.study import StudyDesign
+from spectUI.widgets.signals_dialog import SignalSelectionDialog
 
 __all__ = ["StudyDesignDialog"]
 
-_COLUMNS = ("Include", "Recording", "Person", "Session", "Group")
-_INCLUDE, _FILE, _PERSON, _SESSION, _GROUP = range(len(_COLUMNS))
+_COLUMNS = ("Include", "Recording", "Person", "Session", "Group", "Signals")
+_INCLUDE, _FILE, _PERSON, _SESSION, _GROUP, _SIGNALS = range(len(_COLUMNS))
+
+
+def signals_summary(selection: SignalSelection) -> str:
+    """One line for the Signals column: what differs from automatic."""
+    parts = []
+    for role in ROLES:
+        choice = selection.choice(role)
+        if choice != AUTO:
+            parts.append(f"{ROLE_TITLES[role]}: {choice or 'none'}")
+    if selection.beats == DETECT:
+        parts.append("beats detected")
+    return "; ".join(parts) or "automatic"
 
 
 class StudyDesignDialog(QDialog):
@@ -73,8 +90,17 @@ class StudyDesignDialog(QDialog):
             self.table.setItem(row, _PERSON, QTableWidgetItem(entry.person))
             self.table.setItem(row, _SESSION, QTableWidgetItem(entry.session))
             self.table.setItem(row, _GROUP, QTableWidgetItem(entry.group))
+            signals = QTableWidgetItem(signals_summary(entry.selection))
+            signals.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable)
+            self.table.setItem(row, _SIGNALS, signals)
         self.table.resizeColumnToContents(_INCLUDE)
         self.table.itemChanged.connect(self._update_summary)
+
+        self.signals_button = QPushButton("Signals for the selected recordings…")
+        self.signals_button.setToolTip(
+            "Choose the ECG, respiration, blood pressure, ICG and beat source for the "
+            "selected rows at once (recordings from one device share channel names)")
+        self.signals_button.clicked.connect(self._edit_signals)
 
         self.summary = QLabel()
         self.summary.setWordWrap(True)
@@ -88,6 +114,7 @@ class StudyDesignDialog(QDialog):
         layout = QVBoxLayout(self)
         layout.addWidget(intro)
         layout.addWidget(self.table, 1)
+        layout.addWidget(self.signals_button)
         layout.addWidget(self.summary)
         layout.addWidget(buttons)
         self._update_summary()
@@ -115,6 +142,35 @@ class StudyDesignDialog(QDialog):
         if s.warnings:
             text += "<ul>" + "".join(f"<li>{w}</li>" for w in s.warnings) + "</ul>"
         self.summary.setText(text)
+
+    def _selected_rows(self) -> list[int]:
+        rows = sorted({index.row() for index in self.table.selectedIndexes()})
+        return rows or list(range(self.table.rowCount()))
+
+    def _edit_signals(self) -> None:
+        """One signal selection for every selected row (all rows when none is)."""
+        rows = self._selected_rows()
+        first = self._design.entries[rows[0]]
+        self.setCursor(Qt.CursorShape.WaitCursor)
+        try:
+            choices = recording_choices(self._design.path_of(first))
+        except Exception as exc:   # noqa: BLE001, report, keep the dialog open
+            self.unsetCursor()
+            QMessageBox.warning(self, "Signals", f"Could not read {first.file}:\n{exc}")
+            return
+        self.unsetCursor()
+        note = ("" if len(rows) == 1 else
+                f"Applies to {len(rows)} recordings; the channels listed are those of "
+                f"{first.file}. Where a recording lacks a chosen channel, that role "
+                "stays automatic for it.")
+        dialog = SignalSelectionDialog(first.file if len(rows) == 1 else f"{len(rows)} recordings",
+                                       choices, first.selection, self, note=note)
+        if not dialog.exec():
+            return
+        selection = dialog.selection()
+        for row in rows:
+            self._design.entries[row].selection = selection
+            self.table.item(row, _SIGNALS).setText(signals_summary(selection))
 
     def design(self) -> StudyDesign:
         """The design as edited so far."""

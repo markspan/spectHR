@@ -77,6 +77,18 @@ normalisation, downsampling for rendering) but never signal processing.
   with `"INH"`/`"EXH"` labels).
 - `Epoch(label, start, end, active)`, analysis windows.
 
+**Signal roles** (`spectHR/dataset/signals.py`): `ecg`, `resp`, `bp`, `icg` are
+*aliases* of recorded channels, which keep their own names (a loader that
+stores a channel under a role key gets it re-keyed `"<role> (recorded)"`).
+`Session.signal_map` records the channel behind each role and the source of
+the active beats (`"file"` or an ECG channel); `""` switches a role off (the
+`resolve_*` helpers then return None). Inactive beat series are parked as
+`events["hrv@<source>"]`, so reselecting an ECG restores its corrected beats
+(`apply_signal_selection`, `reselect_signals`). The per-recording
+`SignalSelection` lives in the study design and reaches `load_recording`.
+**Derive sessions with `dataclasses.replace`**, never `Session(name=…, …)`
+field by field, or `signal_map` (and any later field) is silently dropped.
+
 `Session.epochs_table(config)` evaluates every registered `@epoch_metric`
 (see `spectHR/analysis/registry.py`) per active epoch → a `MetricsTable`.
 `AnalysisConfig`/`WorkspaceView` are the typed settings layer.

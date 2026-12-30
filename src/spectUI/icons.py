@@ -72,6 +72,7 @@ class Icon(StrEnum):
     EXPORT_RESULTS = "export_results"
     EXPORT_PLOTS = "export_plots"
     STUDY_DESIGN = "study_design"
+    SIGNALS = "signals"
     STUDY_EXPORT = "study_export"
     LAYOUT = "layout"
     # Preprocessing

@@ -141,7 +141,8 @@ def _analyse(design: StudyDesign, entry: RecordingEntry, workspace, cache_dir) -
     path = design.path_of(entry)
     edited = cache_dir is not None and cache_path(cache_dir, path).is_file()
     try:
-        session = load_recording(path, workspace, cache_dir=cache_dir)
+        session = load_recording(path, workspace, cache_dir=cache_dir,
+                                 signals=entry.selection)
         table = session.epochs_table(AnalysisConfig.from_workspace(_as_dict(workspace)))
     except Exception as exc:   # noqa: BLE001, one recording must not stop the study
         return RecordingResult(entry, "failed", "edited" if edited else "raw",

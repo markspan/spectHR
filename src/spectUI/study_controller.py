@@ -19,7 +19,10 @@ from typing import Callable
 from PySide6.QtCore import QObject, Qt, QThread, Signal
 from PySide6.QtWidgets import QFileDialog, QMessageBox, QProgressDialog
 
+from spectHR.dataset import recording_choices
+from spectHR.dataset.signals import SignalSelection, signal_choices
 from spectHR.logger import logger
+from spectHR.session import Session
 from spectHR.study import (
     StudyDesign,
     export_study,
@@ -27,6 +30,7 @@ from spectHR.study import (
     grand_averages,
     run_study,
 )
+from spectUI.widgets.signals_dialog import SignalSelectionDialog
 from spectUI.widgets.study_dialog import StudyDesignDialog
 
 __all__ = ["StudyController", "StudyExportWorker"]
@@ -119,6 +123,50 @@ class StudyController(QObject):
         if dialog.exec():
             logger.info(f"Study design saved in {design.folder}")
             self.design_changed.emit()
+
+    # -- signals -------------------------------------------------------------
+
+    def selection_for(self, path: Path) -> SignalSelection:
+        """The signal selection the study design records for the recording *path*."""
+        try:
+            entry = StudyDesign.load(path.parent).entry(path.name)
+        except (OSError, ValueError):
+            entry = None
+        return entry.selection if entry is not None else SignalSelection()
+
+    def edit_signals(self, path: Path, loaded: Session | None = None) -> SignalSelection | None:
+        """Choose the signals of the recording *path*; save them in the study design.
+
+        *loaded* is the open session when *path* is the open recording (its
+        channels and remembered beats are offered); otherwise the file is read
+        for its channels.  Returns the new selection, or ``None`` when cancelled
+        or unchanged.
+        """
+        design = StudyDesign.load(path.parent)
+        entry = design.entry(path.name)
+        if entry is None:
+            return None
+        self._window.setCursor(Qt.CursorShape.WaitCursor)
+        try:
+            choices = (signal_choices(loaded) if loaded is not None
+                       else recording_choices(path))
+        except Exception as exc:   # noqa: BLE001, report, never crash the window
+            self._window.unsetCursor()
+            QMessageBox.critical(self._window, "Select signals",
+                                 f"Could not read the channels of {path.name}:\n{exc}")
+            return None
+        self._window.unsetCursor()
+        dialog = SignalSelectionDialog(path.name, choices, entry.selection, self._window)
+        if not dialog.exec():
+            return None
+        selection = dialog.selection()
+        if selection == entry.selection:
+            return None
+        entry.selection = selection
+        design.save()
+        logger.info(f"Signals of {path.name}: {selection.as_dict() or 'automatic'}")
+        self.design_changed.emit()
+        return selection
 
     # -- export ------------------------------------------------------------
 

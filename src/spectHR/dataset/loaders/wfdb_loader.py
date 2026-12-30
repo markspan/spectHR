@@ -22,13 +22,16 @@ A small reader of its own, so the library needs no extra dependency:
   with its original symbol, is kept as the ``annotations`` event channel.
   Without an annotation file the beats are detected from the ECG as usual.
 
-The ECG lead becomes ``ecg`` and a respiration signal ``resp``; other signals
-keep their own (lower-case) names, so they are shown but not processed (an
-uncalibrated pressure signal, as in Fantasia, is not mistaken for a
-calibrated one).
+Every signal keeps its own (lower-case) name (``mlii``, ``v5``, ``resp``); the
+first ECG lead and respiration signal are also the ``ecg`` and ``resp`` roles,
+which the signal selection can point elsewhere
+(:mod:`spectHR.dataset.signals`).  Other signals are shown but not
+processed (an uncalibrated pressure signal, as in Fantasia, is not mistaken
+for a calibrated one).
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -196,16 +199,21 @@ def read_annotations(path: str | Path) -> tuple[np.ndarray, np.ndarray]:
 
 
 def _channel_key(description: str, taken: set[str]) -> str:
-    name = description.strip()
-    upper = name.upper()
-    if "ecg" not in taken and (upper in _ECG_NAMES or "ECG" in upper):
-        return "ecg"
-    if "resp" not in taken and upper.startswith("RESP"):
-        return "resp"
-    key = upper.lower().replace(" ", "_") or "signal"
+    """The channel's own session key: its description, lower case."""
+    key = re.sub(r"\W+", "_", description.strip().lower()).strip("_") or "signal"
     while key in taken:
         key += "_"
     return key
+
+
+def _role_of(description: str) -> str | None:
+    """The role a signal serves automatically: ``ecg``, ``resp`` or none."""
+    upper = description.strip().upper()
+    if upper in _ECG_NAMES or "ECG" in upper:
+        return "ecg"
+    if upper.startswith("RESP"):
+        return "resp"
+    return None
 
 
 @register_loader(".hea", label="WFDB (PhysioNet)")
@@ -223,6 +231,9 @@ def load_wfdb(path: str | Path, **_kwargs) -> "Session":
     for i, sig in enumerate(header.signals):
         key = _channel_key(sig.description, set(samples))
         samples[key] = Samples(times=times, values=values[i][:n], name=key)
+        role = _role_of(sig.description)
+        if role and role not in samples:      # the role key aliases the first match
+            samples[role] = samples[key]
 
     events: dict[str, Events] = {}
     annotation = next((path.with_suffix(f".{ext}") for ext in ANNOTATION_EXTENSIONS

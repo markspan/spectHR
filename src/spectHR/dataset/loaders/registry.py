@@ -53,12 +53,16 @@ class LoaderSpec:
     func: LoaderFunc
     label: str
     companion_of: str | None = None
+    #: ``channels(path) -> [key, ...]``: every channel a recording holds, read
+    #: cheaply (from its header), for a loader that loads only some of them.
+    channels: Callable[[Path], list[str]] | None = None
 
 
 _EXTENSION_LOADERS: dict[str, LoaderSpec] = {}
 
 
-def register_loader(*exts: str, label: str = "", companion_of: str | None = None):
+def register_loader(*exts: str, label: str = "", companion_of: str | None = None,
+                    channels: Callable[[Path], list[str]] | None = None):
     """Decorator registering a loader for one or more file extensions.
 
     Loader signature: ``loader(path: Path, **kwargs) -> Session``.
@@ -71,6 +75,7 @@ def register_loader(*exts: str, label: str = "", companion_of: str | None = None
                 func=fn,
                 label=label or ext.lstrip(".").upper(),
                 companion_of=companion_of.lower() if companion_of else None,
+                channels=channels,
             )
         return fn
     return decorator

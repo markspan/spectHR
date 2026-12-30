@@ -37,10 +37,13 @@ class LoadWorker(QObject):
     finished = Signal(object, float)   # (Session, elapsed_seconds)
     failed   = Signal(str,   str)      # (path_str, error_message)
 
-    def __init__(self, path: Path, params) -> None:
+    def __init__(self, path: Path, params, cache_dir: Path | None = None,
+                 signals=None) -> None:
         super().__init__()
-        self._path   = path
-        self._params = params
+        self._path      = path
+        self._params    = params
+        self._cache_dir = cache_dir
+        self._signals   = signals
 
     def run(self) -> None:
         t0 = time.monotonic()
@@ -48,7 +51,8 @@ class LoadWorker(QObject):
             # The library's own load + conditioning pipeline (a cached .pkl
             # is trusted as already processed), so the app and headless
             # scripts condition a recording identically.
-            session = load_recording(self._path, self._params)
+            session = load_recording(self._path, self._params, cache_dir=self._cache_dir,
+                                     signals=self._signals)
             self.finished.emit(session, time.monotonic() - t0)
         except Exception as exc:   # noqa: BLE001, surfaced to the UI, never crash the thread
             self.failed.emit(str(self._path), str(exc))
@@ -74,13 +78,16 @@ class SessionLoader(QObject):
         """True while a load is in flight."""
         return self._thread is not None and self._thread.isRunning()
 
-    def start(self, path: Path, params) -> None:
-        """Load *path* on a worker thread, applying the pipeline for raw files.
+    def start(self, path: Path, params, *, cache_dir: Path | None = None,
+              signals=None) -> None:
+        """Load *path* on a worker thread, as :func:`spectHR.dataset.load_recording` does.
 
-        Emits :attr:`loaded` / :attr:`failed` when done.  Does nothing if a
-        load is already running (guard with :meth:`is_running` to decide).
+        The edited session in *cache_dir* is used when there is one, brought in
+        line with the recording's signal selection *signals*.  Emits
+        :attr:`loaded` / :attr:`failed` when done.  Does nothing if a load is
+        already running (guard with :meth:`is_running` to decide).
         """
-        self._worker = LoadWorker(path, params)
+        self._worker = LoadWorker(path, params, cache_dir, signals)
         self._thread = QThread(self)
         self._worker.moveToThread(self._thread)
 

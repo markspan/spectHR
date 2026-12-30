@@ -286,11 +286,27 @@ All changes are saved automatically to the cache file when you leave the tab.
 <details>
 <summary>Tip</summary>
 
-Right-clicking a file gives you **Reload raw**, **Invert ECG polarity** and **Retrigger R-tops** (whole recording or per epoch). The same commands are on the ribbon's **PREPROCESS** tab.
+Right-clicking a file gives you **Select signals…** (see below), **Reload raw**, **Invert ECG polarity** and **Retrigger R-tops** (whole recording or per epoch). The R-top commands are also on the ribbon's **PREPROCESS** tab.
 
 </details>
 
 ---
+
+#### Selecting signals
+
+A recording can hold several candidates for one job: two ECG leads (a PhysioNet record's MLII and V5), a respiration belt beside an impedance-derived respiration signal, beats stored in the file beside an ECG to detect them from. spectHR analyses one signal per role, and **Select signals…** (right-click a file) chooses them:
+
+| Role | Used for |
+|---|---|
+| **ECG** | R-peak detection, T-wave amplitude, the Q-onset for the pre-ejection period |
+| **Respiration** | breath phases, breathing rate, RSA, the respiration transfer function |
+| **Blood pressure** | beat-by-beat pressures, the baroreflex transfer function |
+| **ICG (dZ/dt)** | pre-ejection period, B and C points, Heather index |
+| **Beats** | the file's own beats (EVT R-tops, WFDB annotations, RR text), or beats detected from the ECG |
+
+Each role is **Automatic** (the first suitable channel, named in the list), a channel of your choice, or **None** (switched off: the recording is treated as having no such signal). The choice is saved in the study design (`spectHR-study.json`), so the study export analyses the same signals; the Study design dialog sets it for many recordings at once.
+
+**Your corrections are kept per ECG.** The beat series, with every correction you made, belongs to the ECG it was detected from (or to the file, for the file's own beats). Choosing another ECG sets the current series aside and detects, or restores, the series of the new one; choosing the first ECG again brings back its beats exactly as you left them.
 
 ### Step 2: Inspect the Heartrate timeseries (HR Series tab)
 
@@ -773,6 +789,7 @@ Once every recording has been checked, analyse the study as a whole. Put all of 
 | **Person** | The participant the recording belongs to. It starts as the file name, so every recording is its own person; give two recordings the same person when they are the same participant measured twice. |
 | **Session** | The visit or day (`pre`, `post`), or blank. |
 | **Group** | The between-subjects group, or blank. A blank group never excludes anyone: leaving every group blank is a within-subjects study. |
+| **Signals** | Which channel serves as ECG, respiration, blood pressure and ICG, and where the beats come from (see [Selecting signals](#selecting-signals)). **Signals for the selected recordings…** sets them for many rows at once, typically all recordings from one device. |
 
 The within-subjects factor is not typed in: it is the recordings' own **epoch labels**, so name the epochs consistently across recordings (`baseline`, `task`, `recovery`). The dialog summarises the design as you type and warns about things to see before trusting a grand average: a person in two groups, a person with two recordings in one session, a group or session with a single person. The design is saved as `spectHR-study.json` next to the recordings, so it travels with the data. This is the study model of the sister project [Alakazam](https://github.com/markspan/alakazam), so the two tools describe a study alike.
 

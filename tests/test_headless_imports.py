@@ -45,6 +45,7 @@ HEADLESS_MODULES = [
     "spectHR.dataset.loaders.brainvision_loader",
     "spectHR.dataset.loaders.acq_loader",
     "spectHR.study",
+    "spectHR.dataset.signals",
 ]
 
 _CHECK_SRC = """

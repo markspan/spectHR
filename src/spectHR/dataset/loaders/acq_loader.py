@@ -18,8 +18,10 @@ Channel name contains                  Key         Example
 ``BP``/``blood pressure`` in mmHg      ``bp``      ``NIBP100D``
 =====================================  ==========  ============================
 
-Other channels (EDA, EMG, …) keep their own names, so they are kept but not
-processed.  Each channel keeps its own sampling rate.  Event markers become
+Every channel keeps its own name (``ekg_ers100c``); the first match for a
+role is also that role's key, which the signal selection can point elsewhere
+(:mod:`spectHR.dataset.signals`).  Other channels (EDA, EMG, …) are kept but
+not processed.  Each channel keeps its own sampling rate.  Event markers become
 the ``markers`` event channel, and start/stop markers become epochs (as for
 every loader); the beats are detected from the ECG.
 """
@@ -38,13 +40,13 @@ from spectHR.logger import logger
 if TYPE_CHECKING:
     from spectHR.session import Session
 
-__all__ = ["channel_key", "load_acq"]
+__all__ = ["channel_key", "load_acq", "role_of"]
 
 _PRESSURE_UNITS = ("mmhg",)
 
 
-def channel_key(name: str, units: str, taken: set[str]) -> str:
-    """The session key of an AcqKnowledge channel called *name*."""
+def role_of(name: str, units: str) -> str | None:
+    """The role an AcqKnowledge channel serves automatically, or ``None``."""
     upper = name.upper()
     canonical = None
     if "ECG" in upper or "EKG" in upper:
@@ -56,8 +58,11 @@ def channel_key(name: str, units: str, taken: set[str]) -> str:
     elif (re.search(r"NIBP|\bBP\b|BLOOD PRESSURE|ARTERIAL", upper)
           and units.strip().lower() in _PRESSURE_UNITS):
         canonical = "bp"
-    if canonical and canonical not in taken:
-        return canonical
+    return canonical
+
+
+def channel_key(name: str, taken: set[str]) -> str:
+    """The channel's own session key: its name, lower case, words joined by ``_``."""
     key = re.sub(r"\W+", "_", name.lower()).strip("_") or "channel"
     while key in taken:
         key += "_"
@@ -79,12 +84,15 @@ def load_acq(path: str | Path, **_kwargs) -> "Session":
     samples: dict[str, Samples] = {}
     t_end = 0.0
     for channel in data.channels:
-        key = channel_key(channel.name, channel.units or "", set(samples))
+        key = channel_key(channel.name, set(samples))
         values = np.asarray(channel.data, dtype=float)
         # sample / rate, not bioread's time_index: that spreads N samples over
         # N / rate seconds inclusive, stretching every interval by 1 / (N - 1).
         times = np.arange(values.size, dtype=float) / float(channel.samples_per_second)
         samples[key] = Samples(times=times, values=values, name=key)
+        role = role_of(channel.name, channel.units or "")
+        if role and role not in samples:       # the role key aliases the first match
+            samples[role] = samples[key]
         if times.size:
             t_end = max(t_end, float(times[-1]))
     if "ecg" not in samples:

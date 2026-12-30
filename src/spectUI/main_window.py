@@ -43,6 +43,7 @@ from PySide6.QtWidgets import (
 from PySide6QtAds import CDockManager, CDockWidget, DockWidgetArea
 
 from spectHR._version import __version__
+from spectHR.dataset import reselect_signals
 from spectHR.dataset.preprocessing import (
     invert_ecg,
     recompute_breath_phases,
@@ -132,8 +133,8 @@ class MainWindow(QMainWindow):
 
         # The Study commands (design dialog, study export on a worker thread).
         self._study = StudyController(self, lambda: self._parameters)
-        self._study.design_changed.connect(
-            lambda: populate_tree(self._tree, self._parameters.data_dir))
+        self._study.design_changed.connect(self._on_design_changed)
+        self._applied_signals = None   # the selection the open recording follows
 
         # Debounced "data changed → save edited Session to the cache" timer.
         self._cache_timer = QTimer(self)
@@ -419,12 +420,44 @@ class MainWindow(QMainWindow):
         # one); the R-top commands act on the loaded recording, so they are the
         # very actions the ribbon and Data menu use (same icon, same enabling).
         menu = QMenu(self)
+        act_signals = menu.addAction(load_icon(Icon.SIGNALS), "Select signals…")
         act_reload = menu.addAction(load_icon(Icon.RELOAD), "Reload raw")
         menu.addSeparator()
         for key in ("invert_ecg", "retrigger", "retrigger_epoch"):
             menu.addAction(self._actions[key])
-        if menu.exec(self._tree.viewport().mapToGlobal(position)) is act_reload:
+        chosen = menu.exec(self._tree.viewport().mapToGlobal(position))
+        if chosen is act_reload:
             self._load_file(Path(data["filename"]), ignore_cache=True)
+        elif chosen is act_signals:
+            self._select_signals(Path(data["filename"]))
+
+    def _select_signals(self, path: Path) -> None:
+        """Choose the signals of *path* (saved in the study design).
+
+        The open recording is offered its own channels and remembered beats,
+        and follows the new choice at once (see :meth:`_on_design_changed`).
+        """
+        loaded = self._session if path == getattr(self, "_loaded_raw_path", None) else None
+        self._study.edit_signals(path, loaded)
+
+    def _on_design_changed(self) -> None:
+        """The study design was saved: refresh the list, and let the open
+        recording follow a changed signal selection (beats remembered)."""
+        populate_tree(self._tree, self._parameters.data_dir)
+        path = getattr(self, "_loaded_raw_path", None)
+        if self._session is None or path is None:
+            return
+        selection = self._study.selection_for(path)
+        if selection != self._applied_signals:
+            self.apply_signal_selection(selection)
+
+    def apply_signal_selection(self, selection) -> None:
+        """Bring the open recording in line with *selection* (beats remembered)."""
+        if self._session is None:
+            return
+        self._applied_signals = selection
+        self._reprocess(lambda session, params: reselect_signals(session, selection, params))
+        self._apply_dock_availability(self._session)
 
     # ------------------------------------------------------------------
     # Recording commands (ribbon / Data menu)
@@ -521,13 +554,11 @@ class MainWindow(QMainWindow):
         cache = session_cache.cache_path(self._parameters.cache_dir, path)
         if ignore_cache and cache.exists():
             cache.unlink()
-        actual = cache if (cache.exists() and not ignore_cache) else path
-        logger.info(
-            f"Loading {path.name} …"
-            + (" (from cache)" if actual is cache else "")
-        )
+        logger.info(f"Loading {path.name} …" + (" (from cache)" if cache.exists() else ""))
         self.setCursor(Qt.WaitCursor)
-        self._loader.start(actual, self._parameters)
+        self._applied_signals = self._study.selection_for(path)
+        self._loader.start(path, self._parameters, cache_dir=self._parameters.cache_dir,
+                           signals=self._applied_signals)
 
     def _on_session_loaded(self, session: Session, elapsed: float) -> None:
         self.unsetCursor()

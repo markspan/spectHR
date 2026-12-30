@@ -60,3 +60,15 @@ trusted as already-conditioned and skips this pipeline.
 conventions. It is used before/at canonicalisation; afterwards the canonical
 `Session.*` getters suffice. See the note in
 [`preprocessing.py`](preprocessing.py) and [`../session/README.md`](../session/README.md).
+
+## Signal roles ([`signals.py`](signals.py))
+
+Which recorded channel serves as ECG, respiration, blood pressure and ICG,
+and whether the beats come from the file or are detected. Role keys are
+aliases of channels that keep their own names; `Session.signal_map` records
+the choice and the source of the active beats, and beat series of other
+sources are remembered (`events["hrv@<source>"]`), so switching back restores
+corrections. `load_recording(path, params, cache_dir=…, signals=…)` applies a
+recording's `SignalSelection`; `reselect_signals` changes it on an edited
+session; `recording_choices(path)` lists what a recording offers.
+

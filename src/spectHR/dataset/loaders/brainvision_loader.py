@@ -8,9 +8,12 @@ project Alakazam; the ECG is often recorded alongside the EEG.  Open the
 
 Only the physiological channels are loaded: the ECG (a channel named ``ECG``
 or ``EKG``) and respiration (``RESP``, ``Resp``, ``Breath``), plus any channel
-named in *channels*.  The EEG channels, often 32 to 64 of them, are left on
-disk: spectHR does not use them, and reading them would cost gigabytes for an
-hour of recording.  The data file is memory-mapped, so only the selected
+named in *channels* (the signal selection passes the channels it names).
+Each keeps its own name (``ekg``); the first ECG and respiration channels are
+also the ``ecg`` and ``resp`` roles.  :func:`channel_keys` lists every
+channel from the header alone, for choosing one.  The EEG channels, often 32
+to 64 of them, are left on disk: spectHR does not use them, and reading them
+would cost gigabytes for an hour of recording.  The data file is memory-mapped, so only the selected
 channels are read.
 
 Supported: binary data (``INT_16``, ``UINT_16``, ``INT_32``,
@@ -37,7 +40,7 @@ from spectHR.logger import logger
 if TYPE_CHECKING:
     from spectHR.session import Session
 
-__all__ = ["VhdrHeader", "load_brainvision", "read_markers", "read_vhdr"]
+__all__ = ["VhdrHeader", "channel_keys", "load_brainvision", "read_markers", "read_vhdr"]
 
 _DTYPES = {"INT_16": "<i2", "UINT_16": "<u2", "INT_32": "<i4", "IEEE_FLOAT_32": "<f4"}
 _ECG = re.compile(r"^(ECG|EKG)", re.IGNORECASE)
@@ -128,25 +131,37 @@ def read_markers(path: str | Path) -> list[tuple[int, str]]:
     return sorted(out)
 
 
-def _wanted(header: VhdrHeader, extra: tuple[str, ...]) -> dict[int, str]:
-    """``{channel index: session key}`` for the channels to load."""
-    keys: dict[int, str] = {}
-    taken: set[str] = set()
+def _key(name: str, index: int) -> str:
+    """A channel's own session key: its name, lower case, words joined by ``_``."""
+    return re.sub(r"\W+", "_", name.lower()).strip("_") or f"ch{index + 1}"
+
+
+def channel_keys(path: str | Path) -> list[str]:
+    """Every channel of the recording by session key, from the header alone."""
+    return [_key(ch.name, i) for i, ch in enumerate(read_vhdr(path).channels)]
+
+
+def _wanted(header: VhdrHeader, extra: tuple[str, ...]) -> dict[int, tuple[str, str | None]]:
+    """``{channel index: (session key, role)}`` for the channels to load.
+
+    The first ECG and respiration channels (by name) serve those roles
+    automatically; *extra* names further channels, by name or session key.
+    """
+    out: dict[int, tuple[str, str | None]] = {}
+    roles: set[str] = set()
     for i, ch in enumerate(header.channels):
-        if _ECG.match(ch.name) and "ecg" not in taken:
-            key = "ecg"
-        elif _RESP.match(ch.name) and "resp" not in taken:
-            key = "resp"
-        elif ch.name in extra:
-            key = re.sub(r"[^a-z0-9]+", "_", ch.name.lower()).strip("_") or f"ch{i + 1}"
-        else:
-            continue
-        keys[i] = key
-        taken.add(key)
-    return keys
+        key = _key(ch.name, i)
+        role = ("ecg" if _ECG.match(ch.name) else "resp" if _RESP.match(ch.name) else None)
+        if role in roles:
+            role = None
+        if role or ch.name in extra or key in extra:
+            out[i] = (key, role)
+            if role:
+                roles.add(role)
+    return out
 
 
-@register_loader(".vhdr", label="BrainVision")
+@register_loader(".vhdr", label="BrainVision", channels=channel_keys)
 def load_brainvision(path: str | Path, *, channels: tuple[str, ...] = (), **_kwargs) -> "Session":
     """A session from a BrainVision recording's physiological channels.
 
@@ -167,9 +182,11 @@ def load_brainvision(path: str | Path, *, channels: tuple[str, ...] = (), **_kwa
             else flat[: n * n_ch].reshape(n_ch, n).T)
     times = np.arange(n, dtype=float) / header.fs
     samples = {}
-    for i, key in wanted.items():
+    for i, (key, role) in wanted.items():
         values = np.asarray(data[:, i], dtype=float) * header.channels[i].resolution
         samples[key] = Samples(times=times, values=values, name=key)
+        if role:                                # the role key aliases the channel
+            samples[role] = samples[key]
     del data, flat
 
     markers = read_markers(header.marker_file) if header.marker_file and \

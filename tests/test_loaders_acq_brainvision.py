@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 
 from spectHR.dataset.loaders import load, readable_files
-from spectHR.dataset.loaders.acq_loader import channel_key
+from spectHR.dataset.loaders.acq_loader import channel_key, role_of
 from spectHR.dataset.loaders.brainvision_loader import read_markers, read_vhdr
 
 ACQ = Path(__file__).resolve().parent / "data" / "acq" / "r42_test.acq"
@@ -17,28 +17,29 @@ ACQ = Path(__file__).resolve().parent / "data" / "acq" / "r42_test.acq"
 
 # --- AcqKnowledge ---------------------------------------------------------------
 
-@pytest.mark.parametrize("name, units, key", [
-    ("EKG - ERS100C", "mV", "ecg"),
-    ("ECG (.05 - 150 Hz)", "mV", "ecg"),
-    ("RESP - RSP100C", "Volts", "resp"),
-    ("dZ/dt - NICO100C", "Ohms/s", "icg"),
-    ("NIBP100D", "mmHg", "bp"),
-    ("Blood pressure", "Volts", "blood_pressure"),     # uncalibrated: not processed
-    ("EDA - GSR100C", "microsiemens", "eda_gsr100c"),
-    ("Débit", "l/s", "débit"),
+@pytest.mark.parametrize("name, units, key, role", [
+    ("EKG - ERS100C", "mV", "ekg_ers100c", "ecg"),
+    ("ECG (.05 - 150 Hz)", "mV", "ecg_05_150_hz", "ecg"),
+    ("RESP - RSP100C", "Volts", "resp_rsp100c", "resp"),
+    ("dZ/dt - NICO100C", "Ohms/s", "dz_dt_nico100c", "icg"),
+    ("NIBP100D", "mmHg", "nibp100d", "bp"),
+    ("Blood pressure", "Volts", "blood_pressure", None),   # uncalibrated: no role
+    ("EDA - GSR100C", "microsiemens", "eda_gsr100c", None),
+    ("Débit", "l/s", "débit", None),
 ])
-def test_acq_channel_names(name, units, key):
-    assert channel_key(name, units, set()) == key
+def test_acq_channel_names_and_roles(name, units, key, role):
+    assert channel_key(name, set()) == key
+    assert role_of(name, units) == role
 
 
-def test_second_ecg_keeps_its_own_name():
-    assert channel_key("ECG lead II", "mV", {"ecg"}) == "ecg_lead_ii"
+def test_duplicate_names_stay_apart():
+    assert channel_key("Analog input", {"analog_input"}) == "analog_input_"
 
 
 def test_acq_recording():
     pytest.importorskip("bioread")
     session = load(ACQ)
-    assert list(session.samples)[0] == "ecg"
+    assert session.samples["ecg"] is session.samples["ecg_05_150_hz"]   # role alias
     ecg = session.samples["ecg"]
     assert ecg.times.size == 7901 and ecg.times[1] == pytest.approx(0.001)
     markers = session.events["markers"]
@@ -96,7 +97,8 @@ def test_vhdr_header(vhdr):
 def test_brainvision_loads_only_the_physiological_channels(vhdr):
     path, physical = vhdr
     session = load(path)
-    assert set(session.samples) == {"ecg", "resp"}            # the EEG stays on disk
+    assert set(session.samples) == {"ekg", "ecg", "resp"}     # the EEG stays on disk
+    assert session.samples["ecg"] is session.samples["ekg"]    # role alias
     assert np.allclose(session.samples["ecg"].values, physical[:, 1], atol=0.5)
     assert np.allclose(session.samples["resp"].values, physical[:, 2], atol=1.0)
     assert session.events["markers"].labels[1] == "Stimulus/S  1"
@@ -106,6 +108,12 @@ def test_brainvision_loads_only_the_physiological_channels(vhdr):
 
 def test_extra_channels_on_request(vhdr):
     assert "oz" in load(vhdr[0], channels=("Oz",)).samples
+    assert "oz" in load(vhdr[0], channels=("oz",)).samples      # by session key too
+
+
+def test_header_lists_every_channel(vhdr):
+    from spectHR.dataset import recording_channels
+    assert recording_channels(vhdr[0]) == ["fp1", "ekg", "resp", "oz"]
 
 
 def test_brainvision_without_ecg_is_refused(tmp_path):

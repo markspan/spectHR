@@ -19,6 +19,12 @@ JSON file in the same folder (:data:`DESIGN_FILE`) records, per recording:
     Whether the recording is analysed.  True unless explicitly excluded: an
     unassigned group never excludes anyone, since "not assigned yet" and
     "do not analyse" are different decisions.
+``signals``
+    Which channel serves as ECG, respiration, blood pressure and ICG, and
+    whether the beats come from the file or are detected
+    (:class:`~spectHR.dataset.signals.SignalSelection`); only choices that
+    differ from automatic are stored.  The interface and the study export
+    both read it, so they analyse the same signals.
 
 The within-subject factor is not authored either: it is the recordings' own
 epoch labels, read when the study is run.  These are the semantics of the
@@ -34,6 +40,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 from spectHR.dataset.loaders import readable_files
+from spectHR.dataset.signals import SignalSelection
 
 __all__ = ["DESIGN_FILE", "DesignSummary", "RecordingEntry", "StudyDesign"]
 
@@ -51,12 +58,23 @@ class RecordingEntry:
     session: str = ""
     group: str = ""
     included: bool = True
+    signals: dict = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         self.person = (self.person or Path(self.file).stem).strip()
         self.session = (self.session or "").strip()
         self.group = (self.group or "").strip()
         self.included = bool(self.included)
+        self.signals = SignalSelection.from_dict(self.signals).as_dict()
+
+    @property
+    def selection(self) -> SignalSelection:
+        """The recording's signal selection."""
+        return SignalSelection.from_dict(self.signals)
+
+    @selection.setter
+    def selection(self, value: SignalSelection) -> None:
+        self.signals = value.as_dict()
 
 
 @dataclass(frozen=True)
@@ -191,4 +209,5 @@ class StudyDesign:
 
 def _known(entry: dict) -> dict:
     """The fields of a stored entry that :class:`RecordingEntry` knows."""
-    return {k: entry[k] for k in ("person", "session", "group", "included") if k in entry}
+    return {k: entry[k] for k in ("person", "session", "group", "included", "signals")
+            if k in entry}

@@ -57,6 +57,23 @@ assert [e.person for e in saved.entries] == ["P1", "P1"]
 assert saved.entries[1].session == "post" and not saved.entries[1].included
 assert (study / DESIGN_FILE).is_file()
 
+# The Signals column says what differs from automatic.
+assert dialog.table.horizontalHeaderItem(5).text() == "Signals"
+assert dialog.table.item(0, 5).text() == "automatic"
+
+# The signals dialog offers every channel and returns the choice.
+from spectHR.dataset import recording_choices
+from spectHR.dataset.signals import SignalSelection
+from spectUI.widgets.signals_dialog import SignalSelectionDialog
+choices = recording_choices(study / "GR4T01.evt")
+sd = SignalSelectionDialog("GR4T01.evt", choices, SignalSelection())
+ecg = sd.combos["ecg"]
+assert ecg.itemText(0).startswith("Automatic (") and ecg.itemText(ecg.count() - 1) == "None"
+ecg.setCurrentIndex(ecg.findData("card"))
+sd.combos["resp"].setCurrentIndex(sd.combos["resp"].findData(""))
+sd.beats.setCurrentIndex(sd.beats.findData("detect"))
+assert sd.selection() == SignalSelection(ecg="card", resp="", beats="detect")
+
 # An excluded recording is shown muted in the list.
 populate_tree(tree, study)
 assert tree.topLevelItem(1).font(0).italic()

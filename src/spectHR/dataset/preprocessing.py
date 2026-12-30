@@ -35,6 +35,7 @@ the UI share one entry point.
 """
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Callable
 
 import numpy as np
@@ -97,18 +98,36 @@ def _as_view(params: _ParamsLike) -> WorkspaceView:
 # what the rest of the codebase uses.
 
 
+def _switched_off(session: Session, role: str) -> bool:
+    """Whether the analyst switched *role* off (``signal_map[role] == ""``)."""
+    return session.signal_map.get(role) == ""
+
+
 def resolve_ecg(session: Session) -> Samples | None:
     """Return the ECG channel: canonical ``"ecg"`` or first ``ecg*`` channel."""
+    if _switched_off(session, "ecg"):
+        return None
     return session.ecg or _first_with_prefix(session, ("ecg",))
 
 
 def resolve_resp(session: Session) -> Samples | None:
     """Return the respiration channel: canonical, or first ``resp*`` / ``rsp*``."""
-    return session.resp or _first_with_prefix(session, ("resp", "rsp"))
+    if _switched_off(session, "resp"):
+        return None
+    if session.resp is not None:
+        return session.resp
+    # The active channel before the candidates it was chosen from: VU-AMS
+    # stores rsp-[vuams] (per the respiration-source setting) beside the
+    # rsp_icg- / rsp_acc- candidates, and the setting must decide.
+    keys = [k for k in session.samples if k.lower().startswith(("resp", "rsp"))]
+    keys.sort(key=lambda k: k.lower().startswith(("rsp_icg", "rsp_acc")))
+    return session.samples[keys[0]] if keys else None
 
 
 def resolve_bp(session: Session) -> Samples | None:
     """Return the blood-pressure channel: canonical, or first ``bp*`` variant."""
+    if _switched_off(session, "bp"):
+        return None
     return session.bp or _first_with_prefix(session, ("bp", "fbp", "abp", "finap", "nibp"))
 
 
@@ -119,6 +138,8 @@ def resolve_icg(session: Session) -> Samples | None:
     ``dzdt-[device]`` rather than ``icg``, that derivative *is* the ICG signal
     PEP detection needs, so it resolves here.
     """
+    if _switched_off(session, "icg"):
+        return None
     return session.icg or _first_with_prefix(session, ("icg", "dzdt", "dz/dt"))
 
 
@@ -151,12 +172,18 @@ def apply_canonical_channels(session: Session, params: _ParamsLike = None) -> Se
     if not additions:
         return session
     logger.info("Canonicalised channels: %s", ", ".join(sorted(additions)))
-    return Session(
-        name=session.name,
+    # Record which channel each role now uses (and that it was the automatic
+    # pick), for the signal selection (spectHR.dataset.signals).
+    smap = dict(session.signal_map)
+    for canon, ch in additions.items():
+        name = next((k for k, v in session.samples.items() if v is ch), None)
+        if name is not None:
+            smap.setdefault(canon, name)
+            smap.setdefault(f"auto:{canon}", name)
+    return replace(
+        session,
         samples={**session.samples, **additions},
-        events=session.events,
-        intervals=session.intervals,
-        epochs=session.epochs,
+        signal_map=smap,
     )
 
 
@@ -196,6 +223,9 @@ def apply_ecg_polarity(session: Session, params: _ParamsLike = None) -> Session:
     *params* is accepted for pipeline symmetry and currently unused.
     """
     ecg_keys = [k for k in session.samples if k.lower().startswith("ecg")]
+    chosen = session.signal_map.get("ecg")
+    if chosen and chosen in session.samples and chosen not in ecg_keys:
+        ecg_keys.append(chosen)          # a selected lead named otherwise (mlii, v5)
     if not ecg_keys:
         return session
 
@@ -204,10 +234,12 @@ def apply_ecg_polarity(session: Session, params: _ParamsLike = None) -> Session:
 
     new_samples = dict(session.samples)
     flipped_any = False
+    done: set[int] = set()
     for key in ecg_keys:
         ecg = session.samples[key]
-        if ecg.times.size < 2:
+        if ecg.times.size < 2 or id(ecg) in done:
             continue
+        done.add(id(ecg))
         try:
             polarity = detect_ecg_polarity(ecg.times, ecg.values, segment=segment)
         except Exception as exc:  # noqa: BLE001, never abort a load over polarity
@@ -215,7 +247,12 @@ def apply_ecg_polarity(session: Session, params: _ParamsLike = None) -> Session:
             continue
 
         if polarity == "inverted":
-            new_samples[key] = Samples(ecg.times, -np.asarray(ecg.values), ecg.name)
+            upright = Samples(ecg.times, -np.asarray(ecg.values), ecg.name)
+            # Every name of this channel (its own and the ecg alias) gets the
+            # same flipped signal, so the alias stays an alias.
+            for name, other in session.samples.items():
+                if other is ecg:
+                    new_samples[name] = upright
             flipped_any = True
             logger.info(
                 "ECG polarity: %s detected inverted → flipped (segment: %s)",
@@ -227,12 +264,9 @@ def apply_ecg_polarity(session: Session, params: _ParamsLike = None) -> Session:
     if not flipped_any:
         return session
 
-    return Session(
-        name=session.name,
+    return replace(
+        session,
         samples=new_samples,
-        events=session.events,
-        intervals=session.intervals,
-        epochs=session.epochs,
     )
 
 
@@ -262,12 +296,9 @@ def filter_ecg(ecg: Samples | None, cardio: CardioParams) -> Samples | None:
 
 def _without_hrv(session: Session) -> Session:
     """Return a copy of *session* with the ``"hrv"`` channel removed."""
-    return Session(
-        name=session.name,
-        samples=session.samples,
+    return replace(
+        session,
         events={k: v for k, v in session.events.items() if k != "hrv"},
-        intervals=session.intervals,
-        epochs=session.epochs,
     )
 
 
@@ -341,12 +372,9 @@ def retrigger_beats_per_epoch(session: Session, params: _ParamsLike = None) -> S
     # Reclassify over the full merged stream so boundary IBIs are correct.
     hrv = hrv.reclassified(**cardio.classify_kwargs)
 
-    return Session(
-        name=session.name,
-        samples=session.samples,
+    return replace(
+        session,
         events={**session.events, "hrv": hrv},
-        intervals=session.intervals,
-        epochs=session.epochs,
     )
 
 
@@ -361,12 +389,10 @@ def invert_ecg(session: Session, params: _ParamsLike = None) -> Session:
     for key, sig in session.samples.items():
         if key.lower().startswith("ecg"):
             new_samples[key] = Samples(sig.times, -np.asarray(sig.values), sig.name)
-    flipped = Session(
-        name=session.name,
+    flipped = replace(
+        session,
         samples=new_samples,
         events={k: v for k, v in session.events.items() if k != "hrv"},
-        intervals=session.intervals,
-        epochs=session.epochs,
     )
     return apply_beat_detection(flipped, params)
 
@@ -405,12 +431,9 @@ def apply_beat_detection(session: Session, params: _ParamsLike = None) -> Sessio
         return session
 
     logger.info("Detected %d R-peaks from %s", hrv.times.size, ecg.name or "ecg")
-    return Session(
-        name=session.name,
-        samples=session.samples,
+    return replace(
+        session,
         events={**session.events, "hrv": hrv},
-        intervals=session.intervals,
-        epochs=session.epochs,
     )
 
 
@@ -435,12 +458,9 @@ def apply_bp_calibration(session: Session, params: _ParamsLike = None) -> Sessio
         return session
 
     calibrated = Samples(times=bp.times, values=bp.values * scale + zero, name=bp.name)
-    return Session(
-        name=session.name,
+    return replace(
+        session,
         samples={**session.samples, "bp": calibrated},
-        events=session.events,
-        intervals=session.intervals,
-        epochs=session.epochs,
     )
 
 
@@ -467,8 +487,8 @@ def apply_rsp_source(session: Session, params: _ParamsLike = None) -> Session:
     heart rate rather than the breathing rate.  When the requested source is
     unavailable the session is returned unchanged.
     """
-    if resolve_resp(session) is not None:
-        return session   # native respiration present, keep it
+    if resolve_resp(session) is not None or _switched_off(session, "resp"):
+        return session   # native respiration present (or respiration switched off)
 
     source = _as_view(params).rsp_source
     key = "icg" if source == "icg" else "accel_rsp"
@@ -478,12 +498,9 @@ def apply_rsp_source(session: Session, params: _ParamsLike = None) -> Session:
         return session
 
     rsp = Samples(times=sig.times, values=sig.values, name="resp")
-    return Session(
-        name=session.name,
+    return replace(
+        session,
         samples={**session.samples, "resp": rsp},
-        events=session.events,
-        intervals=session.intervals,
-        epochs=session.epochs,
     )
 
 
@@ -592,12 +609,9 @@ def apply_breath_phases(session: Session, params: _ParamsLike = None) -> Session
 
     if phases is None:
         return session
-    return Session(
-        name=session.name,
-        samples=session.samples,
-        events=session.events,
+    return replace(
+        session,
         intervals={**session.intervals, "breath": phases},
-        epochs=session.epochs,
     )
 
 
@@ -612,12 +626,9 @@ def recompute_breath_phases(session: Session, params: _ParamsLike = None) -> Ses
     """
     if session.hrv is None:
         return session
-    base = Session(
-        name=session.name,
-        samples=session.samples,
-        events=session.events,
+    base = replace(
+        session,
         intervals={k: v for k, v in session.intervals.items() if k != "breath"},
-        epochs=session.epochs,
     )
     return apply_breath_phases(base, params)
 

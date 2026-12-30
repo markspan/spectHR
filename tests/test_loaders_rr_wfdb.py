@@ -128,7 +128,8 @@ def test_annotations_with_a_long_gap(record):
 
 def test_wfdb_session(record):
     session = load(record)
-    assert set(session.samples) == {"resp", "ecg"}      # chosen by name, not position
+    assert set(session.samples) == {"resp", "mlii", "ecg"}  # own names, plus the role
+    assert session.samples["ecg"] is session.samples["mlii"]   # chosen by name
     assert session.events["annotations"].times.size == 76
     assert session.hrv.times.size == 75                 # beats only, the '~' left out
     assert session.hrv.times[0] == pytest.approx(0.1, abs=1 / 360)

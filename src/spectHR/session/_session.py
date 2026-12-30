@@ -27,7 +27,7 @@ and ``@epoch_metric_group`` for all active epochs and returns a
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -184,13 +184,28 @@ class Session:
     epochs
         Named time windows.  Only ``active=True`` epochs are included in
         :meth:`epochs_table`.
+    signal_map
+        Which recorded channel each signal role uses and where the active
+        beats came from (see :mod:`spectHR.dataset.signals`): ``{"ecg":
+        "mlii", "resp": "resp (recorded)", "beats": "mlii"}``.  A role mapped
+        to ``""`` is switched off.  Empty means everything is automatic.
+
+    Code that derives a new session from an old one uses
+    :func:`dataclasses.replace`, so fields added later (``signal_map``) are
+    carried along rather than silently dropped.
     """
 
-    name:      str
-    samples:   dict[str, Samples]   = field(default_factory=dict)
-    events:    dict[str, Events]    = field(default_factory=dict)
-    intervals: dict[str, Intervals] = field(default_factory=dict)
-    epochs:    dict[str, Epoch]     = field(default_factory=dict)
+    name:       str
+    samples:    dict[str, Samples]   = field(default_factory=dict)
+    events:     dict[str, Events]    = field(default_factory=dict)
+    intervals:  dict[str, Intervals] = field(default_factory=dict)
+    epochs:     dict[str, Epoch]     = field(default_factory=dict)
+    signal_map: dict[str, str]       = field(default_factory=dict)
+
+    def __setstate__(self, state: dict) -> None:
+        """Unpickle, giving sessions cached before ``signal_map`` existed one."""
+        state.setdefault("signal_map", {})
+        self.__dict__.update(state)
 
     # --- typed getters by convention ---
     #
@@ -242,11 +257,13 @@ class Session:
                 rsa = compute_rsa(phase_beats, ...)
         """
         ep = self.epochs[epoch_label]
-        return Session(
+        return replace(
+            self,
             name=f"{self.name}[{epoch_label}]",
             samples={k: v.window(ep.start, ep.end) for k, v in self.samples.items()},
             events={k: v.window(ep.start, ep.end) for k, v in self.events.items()},
             intervals={k: v.window(ep.start, ep.end) for k, v in self.intervals.items()},
+            epochs={},
         )
 
     # --- epoch metrics table ---
@@ -397,12 +414,9 @@ class Session:
             max_ibi_sec=max_ibi_sec,
             classify=classify,
         )
-        return Session(
-            name=self.name,
-            samples=self.samples,
+        return replace(
+            self,
             events={**self.events, events_key: hrv},
-            intervals=self.intervals,
-            epochs=self.epochs,
         )
 
     def with_detected_phases(
@@ -423,10 +437,7 @@ class Session:
         if self.hrv is None:
             raise RuntimeError("Detect beats first (with_detected_beats) before phases.")
         phases = Intervals.detect_breath_phases(sig, self.hrv, smooth_window=smooth_window)
-        return Session(
-            name=self.name,
-            samples=self.samples,
-            events=self.events,
+        return replace(
+            self,
             intervals={**self.intervals, intervals_key: phases},
-            epochs=self.epochs,
         )
