@@ -314,7 +314,7 @@ def bp_map(ctx) -> float:
 
 
 # ---------------------------------------------------------------------------
-# Blood-pressure variability, time-domain (PLAN.md phase 2c)
+# Blood-pressure variability, time-domain
 # ---------------------------------------------------------------------------
 
 

@@ -2,7 +2,7 @@
 
 This package is the **single home of the data model**. Everything spectHR
 computes flows through these types. They are pure data: no Qt, no matplotlib,
-no file I/O (loaders live in [`../DataSet/`](../DataSet)).
+no file I/O (loaders live in [`../dataset/`](../dataset)).
 
 ## The immutable primitives ([`_core.py`](_core.py))
 
@@ -57,4 +57,4 @@ Session -> AnalysisConfig -> EpochContext -> @epoch_metric -> MetricsTable
 Channel lookup: the `Session.ecg` / `resp` / `bp` / `icg` getters resolve a
 channel by its canonical key. Device-suffixed keys are aliased onto the
 canonical ones earlier, in the load pipeline, by the device-aware resolvers in
-[`../DataSet/preprocessing.py`](../DataSet/preprocessing.py).
+[`../dataset/preprocessing.py`](../dataset/preprocessing.py).

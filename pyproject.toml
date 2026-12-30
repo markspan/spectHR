@@ -55,7 +55,6 @@ Issues = "https://github.com/MarkSpan/spectHR/issues"
 target-version = "py312"   # code uses 3.12 f-string syntax; release builds on 3.14
 line-length = 100
 src = ["src", "tests"]
-extend-exclude = ["tools"]   # local dev scratch scripts, not shipped code
 
 [tool.ruff.lint]
 select = ["E", "W", "F", "I", "N"]

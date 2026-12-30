@@ -210,9 +210,8 @@ options dataclass to `PsdMethod` (and the `Algorithm` type, which a test keeps
 equal to the registry). The engine dispatches to it, the settings dialog offers
 it and plot titles use its label.
 
-See [`PLAN.md`](PLAN.md) for the concrete, ordered plan of the next metrics to
-add (specs, formulae, which cached input each reuses), and the top-level
-[`roadmap.MD`](../../../roadmap.MD) for the broader feature wishlist.
+See the top-level [`roadmap.MD`](../../../roadmap.MD) for the metrics and
+features still to come.
 
 ---
 

@@ -6,23 +6,23 @@ researchers expect from established HRV / cardiovascular psychophysiology tools
 workflows, the PhysioNet / RHRV ecosystem), prioritised by value to the target
 user: a scientist doing psychophysiology research.
 
-This is a living wish list with rationale, not a commitment. For the concrete,
-ordered build plan of the next per-epoch metric columns (specs and formulae),
-see [`src/spectHR/analysis/PLAN.md`](src/spectHR/analysis/PLAN.md).
+This is a living wish list with rationale, not a commitment. Items move to
+"Current state" when they ship; the last revision is for spectHR 1.7.0.
 
 ## How to read this
 
 * **Effort** is a rough size:
-  * **S**: a few lines, a self-contained `@epoch_metric` (or a read of an
+  * **S**: a few lines, a self-contained `@epoch_metric(...)` (or a read of an
     already-cached value on the `EpochContext`).
   * **M**: a new calculator, a new `EpochContext` field, or a small UI surface.
   * **L**: a new preprocessing stage, a new dock / analysis mode, or work that
     needs external constants, calibration, or config.
 * The analysis library is grouped by series (`ecg_metrics`, `bp_metrics`,
   `respiration_metrics`, `icg_metrics`, `transfer_metrics`; see
-  [`src/spectHR/analysis/README.md`](src/spectHR/analysis/README.md)). Any new
-  per-epoch scalar registered with `@epoch_metric` appears in the Results table
-  and the CSV / HDF5 export automatically, so most **S** items are nearly free.
+  [`src/spectHR/analysis/README.md`](src/spectHR/analysis/README.md)). A new
+  per-epoch scalar is one declared `@epoch_metric(...)` and appears, labelled,
+  in the Results table and the CSV / HDF5 export automatically, so most **S**
+  items are nearly free.
 * **Guiding principle:** spectHR reports descriptively and leaves inference to
   the analyst's statistics package, the stance it already takes for LF/HF
   (Billman 2013). Every new composite or "balance" index inherits that caveat:
@@ -30,190 +30,169 @@ see [`src/spectHR/analysis/PLAN.md`](src/spectHR/analysis/PLAN.md).
 
 ## Current state (implemented, so not on the roadmap)
 
-* **Time-domain:** count, mean, median, min, max, RMSSD, SDNN, SDSD.
-* **Poincaré:** SD1, SD2, SD2/SD1, ellipse area.
-* **Non-linear:** DFA-alpha1; **PRSA** deceleration / acceleration capacity
+* **Time domain:** count, mean, median, min, max, RMSSD, SDNN, SDSD, NN50/pNN50,
+  NN20/pNN20, mean and SD of heart rate, CVNN, CVSD, HRV triangular index, TINN.
+* **Poincaré:** SD1, SD2, SD1/SD2, ellipse area, CSI / CVI / modified CSI
+  (Toichi 1997), heart-rate asymmetry (Guzik's and Porta's indices, C1d/C2d),
+  density contours.
+* **Non-linear:** DFA α1 and α2; **PRSA** deceleration / acceleration capacity
   (DC/AC, Bauer 2006), which Kubios does not provide.
 * **Stationarity:** linear drift correlation plus a reverse-arrangements
   z-score.
-* **Frequency-domain:** CARSPAN / Welch / Lomb-Scargle PSD, per-band absolute
-  powers, LF/HF; spectral profiles; 2-D and 3-D spectrogram.
-* **Coupling:** input to HR transfer function with coherence (spectral
+* **Frequency domain:** five registered estimators (CARSPAN, CARSPAN strict,
+  Welch, Lomb–Scargle, Burg AR); smoothness-priors detrending (Tarvainen et al.
+  2002); per-band absolute and relative power, peak frequency, total power,
+  normalised units, ln HF, LF/HF; spectral profiles; 2-D and 3-D spectrogram.
+* **Coupling:** input-to-HR transfer function with coherence (spectral
   baroreflex), per-band transfer profiles.
-* **Respiration:** mean breathing frequency, an HF-in-band validity flag,
-  respiratory volume (MVO/SVO), and **Grossman peak-to-valley RSA + RSA0** with
-  the VU-DAMS artefact guards.
-* **Blood pressure:** beat-by-beat SBP / DBP / PP / MAP (CARSPAN-faithful).
-* **ICG:** pre-ejection period (PEP) with scored Q/B/C landmarks and a B-point
-  guard.
-* **ECG waveform:** `twave_amplitude` (mean T-wave amplitude per beat), the one
-  metric computed directly on the ECG rather than the IBI series.
-* **Workflow / architecture:** R-peak detection and manual editing; epochs
-  (including from EVT event codes); per-series metric modules; lazy per-dock
-  computation (closed docks cost nothing until opened); CSV + HDF5 export;
-  dock-figure PDF export; single-file INI/JSON settings; persisted dock
-  perspectives.
-
-This is a strong, psychophysiology-oriented base: the ~0.10 Hz mental-effort
-mid-band heritage, and BP, respiration and ICG analysed alongside HRV.
+* **Respiration:** breathing frequency and rate, breath-duration variability, an
+  HF-in-band validity flag, respiratory volume (MVO/SVO), and **Grossman
+  peak-to-valley RSA + RSA0** with the VU-DAMS artefact guards.
+* **Blood pressure:** beat-by-beat SBP / DBP / PP / MAP (CARSPAN-faithful) and
+  their SDs.
+* **ICG:** pre-ejection period with scored Q/B/C landmarks and a B-point guard;
+  Heather index.
+* **ECG waveform:** `twave_amplitude`.
+* **Workflow / architecture:** R-peak detection, interval flagging and manual
+  editing; epochs (including from EVT event codes); declared metrics
+  (`@epoch_metric(label=, unit=, family=, requires=)`); lazy per-dock
+  computation; CSV + HDF5 export with each column's declaration and the
+  spectHR version; dock-figure PDF export; one workspace settings file;
+  persisted dock perspectives; headless use through
+  `spectHR.dataset.load_recording`.
+* **Validation:** the `specthr-bench` package in the
+  [spectHR-paper](https://github.com/markspan/spectHR-paper) repository
+  (agreement with NeuroKit2 and Kubios, detection, flagging, robustness,
+  spectral ground truth, duration).
 
 ---
 
 ## Tier 1: high value for psychophysiology
 
-### 1.1 Automatic artefact correction and trend removal *(foundational)*
+### 1.1 Automatic artefact correction *(foundational)*
 
-Modern HRV pipelines do not rely on manual editing alone, and this is the one
-item that changes every downstream number, so it comes first and is the
-precondition for any credible cross-tool validation.
+spectHR flags suspect intervals for the analyst and never interpolates; only
+degenerate (T) and too-long (TL) intervals are excluded automatically. Modern
+pipelines also offer automatic correction, and it changes every downstream
+number, so it must be an explicit, recorded choice:
 
 * **Automatic beat correction:** the Lipponen and Tarvainen (2019)
   dRR-distribution method (Kubios's graded low/medium/strong correction), with
   the **percentage of beats corrected reported per epoch**.
-* **Smoothness-priors detrending** (Tarvainen et al. 2002) before spectral
-  estimation; spectHR currently only high-passes the ECG.
-* A per-epoch **data-quality column** (artefact %, count corrected, a usable
-  flag) so analysts can screen or exclude epochs. Pairs with `stationarity_z`.
+* An option to **exclude flagged intervals** from the metrics without
+  interpolating (what `specthr-bench`'s robustness protocol emulates).
+* A per-epoch **data-quality column** (artefact %, count flagged / corrected, a
+  usable flag) so analysts can screen or exclude epochs. Pairs with
+  `stationarity_z`.
+* Revisit the classifier's sensitivity to isolated ectopic and extra beats
+  once the `specthr-bench` flagging results are in.
 
-*Fit:* a `Session -> Session` stage in `spectHR/DataSet/preprocessing.py`, run
-in `_LoadWorker`, plus a quality `@epoch_metric`. Correction must be a toggle
-with its level recorded in the export (see Provenance below), since silent
+*Fit:* a step in `spectHR.dataset.preprocessing.PIPELINE` (a
+`Session -> Session` transform), plus a declared quality `@epoch_metric`.
+Correction must be a toggle with its level recorded in the export, since silent
 beat-editing is a reproducibility hazard.
-*Effort:* L. *Depends on:* nothing. *Validate by:* recover known artefacts in a
-synthetic IBI series; reproduce Kubios's corrected RMSSD/SDNN within tolerance
-on a shared recording. *Risk:* over-correction biases RMSSD downward, hence the
-toggle and the reported correction fraction.
+*Effort:* L. *Validate by:* recover known artefacts in a synthetic interval
+series; reproduce Kubios's corrected RMSSD/SDNN within tolerance on a shared
+recording. *Risk:* over-correction biases RMSSD downward, hence the toggle and
+the reported correction fraction.
 
-### 1.2 ICG hemodynamics beyond PEP
+### 1.2 ICG hemodynamics beyond PEP and the Heather index
 
-The ICG ensemble already scores Q, B and C, so the standard impedance panel
-(Sherwood et al. 1990) is partly in reach, in increasing order of effort:
+The ICG ensemble already scores Q, B and C. The rest of the standard impedance
+panel (Sherwood et al. 1990), in increasing order of effort:
 
-* **Heather index** = (dZ/dt)max / (Q-to-C interval), a contractility index. The
-  C-point amplitude and the Q and C times are already in the ensemble, so this
-  is essentially a read. *Effort:* S.
 * **LVET** (left-ventricular ejection time, B to X). Needs **X-point** (aortic
-  valve closure) detection, which the ensemble does not do yet. *Effort:* M.
+  valve closure) detection. *Effort:* M.
 * **Stroke volume** (Kubicek or Sramek-Bernstein), **cardiac output** (SV times
   HR), **total peripheral resistance** (needs MAP, which spectHR has from BP).
   SV needs LVET **and** thoracic constants (blood resistivity rho, electrode
   distance L, base impedance Z0); Z0 is not the same signal as dZ/dt, so the
   loader and config must surface it. *Effort:* L. *Risk:* SV/CO are only
-  trustworthy with proper calibration inputs; expose them but document the
-  assumptions, and blank them when Z0 / constants are unavailable.
+  trustworthy with proper calibration inputs; blank them when Z0 / constants
+  are unavailable (`requires=` on a new channel).
 
-*Fit:* extend `spectHR/analysis/icg_metrics.py` (X-point detection plus
-calculators), new `@epoch_metric`s; constants live in the workspace.
-*Validate by:* landmark timings against the VU-AMS reference on the example EDF;
-Heather/LVET stability across epochs.
+*Fit:* extend `spectHR/analysis/icg_metrics.py`. *Validate by:* landmark
+timings against the VU-AMS reference on the example EDF.
 
 ### 1.3 Event-related (phasic) cardiac response
 
-The classic psychophysiology paradigm spectHR cannot currently do:
-stimulus-locked, second-by-second HR/IBI averaging around event markers (the
-deceleration then acceleration curve), with pre-stimulus baseline correction and
-condition contrasts; extendable to evoked PEP and evoked T-wave amplitude.
-spectHR already parses EVT event codes for epochs, so the event machinery exists.
+Stimulus-locked, second-by-second HR/IBI averaging around event markers (the
+deceleration then acceleration curve), with pre-stimulus baseline correction
+and condition contrasts; extendable to evoked PEP and evoked T-wave amplitude.
+spectHR already parses EVT event codes for epochs.
 
-*Fit:* a headless event-locked averaging module plus a new dock / analysis mode;
-output is a time course per condition, not a single scalar, so it sits beside
-the epoch table rather than inside it. *Effort:* L. *Depends on:* event markers
-in the recording (EVT already; generalise to other loaders). *Validate by:* the
-canonical evoked deceleration on a stimulus-locked synthetic series.
-
-### 1.4 Frequency-domain reporting completeness
-
-Reviewers expect these as default columns and they are cheap:
-
-* **Normalised units** (LFn, HFn), **relative (%) band powers**, **peak
-  frequency per band**, **total power**, **ln(HF)**.
-
-*Fit:* new `@epoch_metric`s reading the PSD already cached on the
-`EpochContext`. *Effort:* S. *Depends on:* nothing (values shift once 1.1 lands,
-which is fine). *Validate by:* LFn + HFn approx 100 by construction; cross-check
-against Kubios on a reference epoch.
+*Fit:* a headless event-locked averaging module plus a new dock; output is a
+time course per condition, not a scalar, so it sits beside the epoch table.
+*Effort:* L. *Validate by:* the canonical evoked deceleration on a
+stimulus-locked synthetic series.
 
 ---
 
-## Tier 2: expected metrics, mostly small `@epoch_metric` additions
+## Tier 2: expected metrics, mostly small declared metrics
 
-### 2.1 Time-domain staples
-**pNN50 / NN50** (and pNN20), **mean HR and SD HR** (bpm), **CVNN / CVSD**, and
-the geometric measures **HRV triangular index** and **TINN**. *Effort:* S.
-*Validate by:* the standard definitions on a synthetic IBI series.
+### 2.1 Entropy and fragmentation
 
-### 2.2 Non-linear / complexity family
-* **DFA-alpha2** (long-term; spectHR has alpha1 only). *Effort:* S.
-* **Sample Entropy**, **Approximate Entropy**, **Multiscale Entropy**.
-  *Effort:* M (parameter choices m and r matter; fix sensible defaults and
-  expose them, and require a minimum beat count).
-* **CSI / CVI** (Cardiac Sympathetic / Vagal Index, Toichi 1997, Lorenz-plot
-  based). *Effort:* S.
-* **Heart-rate fragmentation** (PIP, IALS, PSS, PAS) and **heart-rate
-  asymmetry** (Guzik / Porta). *Effort:* S.
+* **Sample Entropy** and **Approximate Entropy** on the interval series
+  (m = 2, r = 0.2·SDNN by default; expose m and r; require a minimum beat
+  count and blank shorter epochs), self-contained in `ecg_metrics.py`;
+  **Multiscale Entropy** later. *Effort:* M.
+* **Heart-rate fragmentation** (PIP, IALS, PSS, PAS). *Effort:* S.
 
-*Risk:* entropy and fragmentation are sensitive to artefacts and series length,
-so they depend on 1.1 for trustworthy values and should blank on short epochs.
+*Risk:* both are sensitive to artefacts and series length, so they benefit from
+1.1 landing first.
 
-### 2.3 Spontaneous baroreflex: sequence method
-The time-domain complement to the existing spectral / transfer BRS: 3 or more
-beats of concordant rising or falling SBP and IBI, slope in ms/mmHg, averaged
-over up- and down-sequences. spectHR has beat-by-beat SBP and IBI already.
-*Effort:* M. *Depends on:* a BP channel. *Validate by:* agreement with the
-spectral alpha index on a recording with clear Mayer waves.
+### 2.2 Spontaneous baroreflex: sequence method
 
-### 2.4 Blood-pressure variability (BPV)
+The time-domain complement to the spectral / transfer BRS: 3 or more beats of
+concordant rising or falling SBP and IBI, slope in ms/mmHg, averaged over up-
+and down-sequences. *Effort:* M. *Depends on:* a BP channel
+(`requires=Channel.BLOOD_PRESSURE`). *Validate by:* agreement with the spectral
+α index; EUROBAVAR.
+
+### 2.3 Blood-pressure variability (BPV)
+
 Spectral analysis of the beat-to-beat SBP/DBP series (especially **LF-SBP** as a
-vascular-sympathetic index), reusing the existing PSD engine on the per-beat BP
-series. *Effort:* M. *Depends on:* a BP channel. *Validate by:* a known LF
-oscillation injected into a synthetic SBP series.
+vascular-sympathetic index), reusing the PSD engine on the per-beat BP series.
+*Effort:* M. *Validate by:* a known LF oscillation injected into a synthetic
+SBP series.
 
 ---
 
 ## Tier 3: workflow and methodology (drives adoption)
 
-### 3.1 Batch / group processing
+### 3.1 Batch / group processing in the interface
+
 Run a folder of recordings under one settings file, producing one long-format
-results table (a row per participant by epoch). Often the deciding factor for
-lab adoption; the headless `Session` / `EpochExporter` design is already most of
-the way there. *Effort:* M.
+results table (a row per participant by epoch). Scripts can already do this
+with `load_recording` and `epochs_table`; the interface cannot. *Effort:* M.
 
 ### 3.2 PDF analysis report
-A per-recording report (settings used, software version, artefact %, the metric
-tables, key plots) for sharing and archiving, a notable Kubios selling point.
-*Effort:* M. *Depends on:* 1.1 (the artefact figures) and Provenance below.
 
-### 3.3 Respiration completeness
-* **Respiration rate** as an explicit breaths/min column (alongside `resp_freq`
-  in Hz). *Effort:* S.
-* **Respiration-rate variability**. *Effort:* S.
-* **ECG-derived respiration (EDR)** so RSA and `hf_resp_in_band` work on
-  ECG-only recordings. *Effort:* M. *Risk:* EDR is a surrogate; label it as such
-  and prefer a real respiration channel when present (spectHR already prefers
-  native respiration over ICG/accelerometer).
+A per-recording report (settings used, software version, artefact %, the metric
+tables, key plots) for sharing and archiving. *Effort:* M. *Depends on:* 1.1
+(the artefact figures).
+
+### 3.3 ECG-derived respiration (EDR)
+
+So RSA and `hf_resp_in_band` work on ECG-only recordings. *Effort:* M.
+*Risk:* EDR is a surrogate; label it as such and prefer a real respiration
+channel when present (spectHR already prefers native respiration over the
+ICG / accelerometer).
 
 ### 3.4 Composite indices
-Kubios's **PNS index** and **SNS index**, and **Baevsky's Stress Index (SI)**:
-popular, simple, frequently requested. Report them with the same descriptive
-caveats spectHR already applies to LF/HF. *Effort:* S.
+
+Kubios's **PNS index** and **SNS index**, and **Baevsky's Stress Index (SI)**,
+reported with the same descriptive caveats spectHR applies to LF/HF.
+*Effort:* S.
 
 ---
 
-## Cross-cutting: validation, provenance, units
+## Cross-cutting: provenance
 
-These are not features so much as the discipline that makes a research tool
-citeable; they should accompany the work above rather than follow it.
-
-* **Validation harness.** Keep a small reference recording (the existing
-  `ExampleData`, plus optionally a PhysioNet set) and a test that pins each new
-  metric against an independently computed expected value (synthetic signal) and,
-  where a standard exists, against Kubios / NeuroKit2 within a stated tolerance.
-  Extend the pattern in [`docs/ALGORITHM_AUDIT.md`](docs/ALGORITHM_AUDIT.md).
-* **Provenance in the export.** Write the software version, the settings used
-  (PSD method, bands, artefact-correction level), and the per-epoch artefact %
-  into the HDF5 / CSV, so a result is reproducible from the file alone.
-* **Units discipline.** Every column carries its unit (the docstring tooltips
-  already do this in the UI); normalised and dimensionless columns say so.
+The HDF5 export records the spectHR version and every column's declaration.
+Still missing: the **settings used** (PSD method, bands, detrending, any
+correction level) and the per-epoch **artefact %**, so a result is
+reproducible from the file alone, in the CSV as well as the HDF5.
 
 ## Non-goals (out of scope, to keep the tool focused)
 
@@ -226,27 +205,15 @@ citeable; they should accompany the work above rather than follow it.
 
 ## Dependency-ordered plan
 
-Reasoning, not just sequence: the cheap, independent metric columns can land
-immediately and in parallel, but the foundational artefact work gates trustworthy
-validation, and the ICG and event-related work are the larger, higher-ceiling
-investments.
-
-1. **Quick wins, independent and low-risk:** frequency completeness (1.4),
-   time-domain staples (2.1), DFA-alpha2 + CSI/CVI + fragmentation (parts of
-   2.2), respiration rate (3.3). All **S**, all auto-surfaced in the export.
-2. **Foundational:** automatic artefact correction + smoothness-priors
-   detrending + per-epoch quality column (1.1). Revalidate the Tier-1/2 metrics
-   against Kubios once this lands.
-3. **ICG, in landmark order:** Heather index (S) now, then X-point and LVET (M),
-   then SV/CO/TPR (L, needs Z0 and constants).
-4. **Coupling and BP:** sequence-method BRS (2.3) and BP variability (2.4).
-5. **Higher-ceiling:** event-related phasic response (1.3); entropy family
-   completion (2.2).
-6. **Adoption:** batch processing (3.1), PDF report (3.2), EDR (3.3), composite
-   indices (3.4).
-
-Provenance and the validation harness ride alongside steps 1 and 2 rather than
-waiting for the end.
+1. **Quick wins:** fragmentation (2.1), composite indices (3.4), settings in
+   the export (provenance).
+2. **Foundational:** automatic artefact correction, the exclude-flagged option
+   and a per-epoch quality column (1.1). Rerun `specthr-bench` once it lands.
+3. **ICG:** X-point and LVET (M), then SV/CO/TPR (L, needs Z0 and constants).
+4. **Coupling and BP:** sequence-method BRS (2.2) and BP variability (2.3).
+5. **Higher ceiling:** event-related phasic response (1.3); entropy (2.1).
+6. **Adoption:** batch processing in the interface (3.1), PDF report (3.2),
+   EDR (3.3).
 
 ---
 

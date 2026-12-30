@@ -978,11 +978,11 @@ module.
 
 | CARSPAN unit / function | spectHR file | spectHR function | Status | Notes |
 |---|---|---|---|---|
-| `T_NFF.pas` TNFF | `src/spectHR/DataSet/readers/` | NFF reader (via MNE/EDF chain) | Partial | spectHR reads VU-AMS EDF, not raw NFF; T_NFF not directly ported |
-| `T_EventFile.pas` ProcessEventFile | `src/spectHR/DataSet/readers/reader_evt.py` | EVT file parser | Ported | |
-| `T_DataCol.pas` TDataCol | `src/spectHR/session/samples.py`, `events.py` | `Samples`, `Events` | Ported | Immutable redesign |
-| `T_DataCor.pas` TDataCor | `src/spectHR/session/events.py` | correction labels on `Events` | Partial | Functional correction model, no TCorKind taxonomy |
-| `T_DataCorrect.pas` AutoCorrect | `src/spectHR/DataSet/preprocessing.py` + UI beat editor | `apply_beat_detection` + `PrepPlotWidget` | Deliberate replacement | Automatic interpolation replaced by manual beat editing in the UI -- a conscious design choice favouring analyst control over automated artefact substitution |
+| `T_NFF.pas` TNFF | `src/spectHR/dataset/loaders/nff_loader.py` | `TNFF`, `load_nff_session` | Ported | Also read alongside a companion `.evt` file (`load_evt` merges the `.nff` samples) |
+| `T_EventFile.pas` ProcessEventFile | `src/spectHR/dataset/loaders/evt_loader.py` | `load_evt` | Ported | |
+| `T_DataCol.pas` TDataCol | `src/spectHR/session/_core.py` | `Samples`, `Events` | Ported | Immutable redesign |
+| `T_DataCor.pas` TDataCor | `src/spectHR/session/_core.py` | correction labels on `Events` | Partial | Functional correction model, no TCorKind taxonomy |
+| `T_DataCorrect.pas` AutoCorrect | `src/spectHR/dataset/preprocessing.py` + UI beat editor | `apply_beat_detection` + `PrepPlotWidget` | Deliberate replacement | Automatic interpolation replaced by manual beat editing in the UI -- a conscious design choice favouring analyst control over automated artefact substitution |
 | `T_AnaFunctions.pas` Taper | `src/spectHR/analysis/psd/_carspan.py` | `_carspan_taper` | Ported | Bit-for-bit faithful |
 | `T_AnaFunctions.pas` SOC (Path 1) | `src/spectHR/analysis/psd/_carspan.py` | `_events_periodogram` | Ported | Eq. 3.19, unit-impulse SOC |
 | `T_AnaFunctions.pas` SOC (Path 2) | `src/spectHR/analysis/psd/_carspan.py` | `_ibi_amplitude_periodogram` | Ported | Eq. 3.21, ~2 % agreement on manual example |
@@ -995,22 +995,22 @@ module.
 | `T_AnaFunctions.pas` Phase | `src/spectHR/analysis/transfer.py` | `_phase_wrapped` | Ported | |
 | `T_AnaFunctions.pas` UnwrapPhase | `src/spectHR/analysis/transfer.py` | `_unwrap_phase` | Ported | Bit-for-bit faithful |
 | `T_AnaFunctions.pas` Coherence | `src/spectHR/analysis/transfer.py` | `_coherence` | Ported | |
-| `T_AnaFunctions.pas` Calculate_Energy | `src/spectHR/analysis/frequency_metrics.py` | `_band_power_integrate` | Ported | Rectangular integration |
+| `T_AnaFunctions.pas` Calculate_Energy | `src/spectHR/analysis/psd/_band_power.py` | `band_power_rectangular` | Ported | Rectangular integration |
 | `T_AnaFunctions.pas` Caluculate_WeightedCoherenceSom | `src/spectHR/analysis/transfer.py` | `_band_weighted_coherence` | Ported | |
 | `T_AnaFunctions.pas` Caluculate_ModulusSum | `src/spectHR/analysis/transfer.py` | `_band_modulus_mean` | Ported | |
 | `T_AnaFunctions.pas` Caluculate_PhaseSum | `src/spectHR/analysis/transfer.py` | `_band_phase_mean` | Ported | |
 | `T_AnaFunctions.pas` RunProfileSommation | `src/spectHR/analysis/profile.py` | `compute_band_power_profile` | Ported | |
 | `T_AnaFunctions.pas` RunTransfer (profile) | `src/spectHR/analysis/transfer.py` | `compute_transfer_profile` | Ported | |
 | `T_AnaFunctions.pas` RunModIdx | `src/spectHR/analysis/psd/_engine.py` | mMI^2/Hz conversion in `_carspan_display` | Ported | Applied after PSD, not as in-place mutation |
-| `T_AnaFunctions.pas` MAW (RunMAW) | `src/spectHR/analysis/psd/_carspan.py` | `smooth_for_display` option (3-point MA via `_smooth3`) | Ported | Applied display-side only; never affects integration |
-| `T_AnaData.pas` TAnaData / TProfile | `src/spectHR/session/session.py` | `Session` + `MetricsTable` | Ported | Redesigned as immutable primitives |
+| `T_AnaFunctions.pas` MAW (RunMAW) | `src/spectHR/analysis/psd/_carspan.py` | `smooth_for_display` option (3-point MA via `smooth3`, `analysis/_smoothing.py`) | Ported | Applied display-side only; never affects integration |
+| `T_AnaData.pas` TAnaData / TProfile | `src/spectHR/session/_session.py` | `Session` + `MetricsTable` | Ported | Redesigned as immutable primitives |
 | `T_SpecAnalysis.pas` TSpecAnalysis | `src/spectHR/analysis/registry.py` | `@epoch_metric` registry | Ported | Declarative rather than imperative |
-| `T_CarspanParams.pas` CorrSpecs | `src/spectHR/session/workspace.py` | `AnalysisConfig` | Partial | Correction params not surfaced |
+| `T_CarspanParams.pas` CorrSpecs | `src/spectHR/session/_session.py`, `src/spectHR/config.py` | `AnalysisConfig`, `WorkspaceView` | Partial | Correction params not surfaced |
 | `T_Output.pas` CreateSpectralFunctionsNumerical | `src/spectHR/analysis/exporter.py` | `EpochExporter` | Ported | CSV + HDF5 instead of fixed-width .out |
 | `T_Output.pas` CreateSpectralProfilesProfile | `src/spectUI/widgets/results.py` | profile export | Partial | Profile export via CSV, not .pro INI format |
 | `T_EventFile.pas` CalcDataColBPSYS/DIA | `src/spectHR/analysis/bp_metrics.py` | `bp_beat_parameters` | Ported | Per-beat systolic/diastolic extraction |
-| `T_EventFile.pas` CalcDataColRESPVO / CalcDataColRESMVO | `src/spectHR/DataSet/preprocessing.py` | `apply_breath_phases` | Ported | INH/EXH detection |
-| `T_DataCorrect.pas` CheckFirstWindow | `src/spectHR/DataSet/classification.py` | IBI classification (rolling window, 4 sigma) | Partial | Different algorithm: centred 51-beat window, not TWL-length time window |
+| `T_EventFile.pas` CalcDataColRESPVO / CalcDataColRESMVO | `src/spectHR/analysis/respiration_metrics.py` | `resp_beat_parameters` (`resp_mvo`, `resp_svo`) | Ported | Breath phases (INH/EXH) come from `apply_breath_phases` in `dataset/preprocessing.py` |
+| `T_DataCorrect.pas` CheckFirstWindow | `src/spectHR/signal/ibi_classification.py` | `classify_ibi` (rolling window, ±3 SD) | Partial | Different algorithm: centred 20-beat window, not a TWL-length time window |
 | `T_AnaFunctions.pas` GetRespirationMinBandValue / GetRespirationMaxBandValue | `src/spectHR/analysis/psd/_config.py` | `respiration_min`, `respiration_max` | Ported | Direct port (docstring cites Pascal lines 2837-2884); used by `profile.py` `compute_band_power_profile` for adaptive-band windows |
 
 ---

@@ -7,7 +7,7 @@ Standalone respiration-phase segmentation algorithm.
 The segmentation logic was previously embedded in
 ``RespirationSeries.from_timeseries``.  Extracting it here makes the
 algorithm independently testable and importable without constructing a
-``RespirationSeries`` object or pulling in the full DataSet layer.
+``RespirationSeries`` object or pulling in the full ``spectHR.dataset`` layer.
 
 Public surface
 --------------

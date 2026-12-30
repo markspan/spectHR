@@ -211,7 +211,7 @@ That sentence is the project's first principle. Practical consequences:
   un-prefixed.
 * **Filenames** for new modules are `lower_snake_case.py` for plain
   modules, `CamelCase.py` only when the file contains a single
-  namesake class (e.g. `PhysioData.py`, `CardioSeries.py`).
+  namesake class.
 
 ---
 

@@ -5,10 +5,6 @@ Orientation for a Claude Code session working on **spectHR**. Read
 for the writing/style conventions (British spelling throughout). This file is
 the *how the codebase is shaped and how we work in it* brief.
 
-> Note: `HANDOFF.md` / `HANDOVER.md` are historical and describe the **old**
-> (`PhysioData`) architecture, the files they name no longer exist. Don't
-> trust them; this file supersedes them.
-
 ---
 
 ## What it is

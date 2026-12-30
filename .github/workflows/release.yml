@@ -120,7 +120,9 @@ jobs:
           txt = path.read_text(encoding="utf-8")
 
           new_txt, n = re.subn(
-            r'(?m)^__version__\s*=\s*".*?"\s*$',
+            # [ \t]* rather than \s*: \s would swallow the line break and leave
+            # the file without a final newline (ruff W292 in CI).
+            r'(?m)^__version__[ \t]*=[ \t]*".*?"[ \t]*$',
             f'__version__ = "{version}"',
             txt,
             count=1

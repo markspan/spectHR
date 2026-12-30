@@ -676,7 +676,7 @@ def band_peak(ctx) -> dict[str, float]:
 
 
 # ===========================================================================
-# Frequency-domain completeness (PLAN.md phase 1a)
+# Frequency-domain completeness
 #
 # Normalised units, total power, ln(HF) and per-band % / peak frequency, all
 # read off the same cached PSD as band_powers / lf_hf_ratio.
@@ -784,7 +784,7 @@ def lf_hf_ratio(series, psd_method=None) -> float:
 
 
 # ===========================================================================
-# Time-domain staples (PLAN.md phase 1b)
+# Time-domain staples
 # ===========================================================================
 
 
@@ -945,7 +945,7 @@ def tinn(series) -> float:
 
 
 # ===========================================================================
-# Poincaré complements (PLAN.md phase 1c): Toichi (1997) CSI / CVI
+# Poincaré complements: Toichi (1997) CSI / CVI
 # ===========================================================================
 
 
@@ -1024,7 +1024,7 @@ def hra_c2d(series) -> float:
 
 
 # ===========================================================================
-# Non-linear: long-term DFA (PLAN.md phase 1d)
+# Non-linear: long-term DFA
 # ===========================================================================
 
 

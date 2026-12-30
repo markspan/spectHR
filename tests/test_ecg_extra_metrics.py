@@ -1,7 +1,7 @@
 # Copyright (C) 2025 Mark Span <m.m.span@rug.nl>
 # SPDX-License-Identifier: GPL-2.0-only
 """
-PLAN.md phase 1: the additional ECG / IBI Results columns.
+The additional ECG / IBI Results columns.
 
 Frequency completeness (normalised units, total power, ln HF, per-band % and
 peak), time-domain staples (pNN50, mean/SD HR, CVNN/CVSD, triangular index,

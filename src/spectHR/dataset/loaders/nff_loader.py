@@ -4,12 +4,13 @@
 
 ``.nff`` files store channel data as little-endian int16 samples in
 sweep-interleaved blocks. :class:`TNFF` handles the binary layout;
-:func:`load_nff` returns the channels as :class:`~spectHR.session.Samples`
-for the loader to fold into a :class:`~spectHR.session.Session`.
+:func:`_load_nff_samples` returns the channels as
+:class:`~spectHR.session.Samples`.
 
-NFF files are always paired with a companion ``.evt`` file.
-:func:`load_nff` is called directly from :func:`load_evt` when a
-matching ``.nff`` exists; it is not a standalone registered loader.
+NFF files normally come with a companion ``.evt`` file holding the beats:
+:func:`~spectHR.dataset.loaders.evt_loader.load_evt` merges the ``.nff``
+samples when a matching file exists.  :func:`load_nff_session`, the
+registered ``.nff`` loader, opens an ``.nff`` on its own.
 """
 
 from __future__ import annotations
