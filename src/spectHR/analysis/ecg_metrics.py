@@ -61,9 +61,10 @@ Conventions (read before "correcting" anything)
   Sqr(Mean)``; ``T_DataCorrect.pas`` ``SDSum/ValCount``; ``T_AnaFunctions.pas``
   ``DataSum2/NData.Count``; "Samp" there means signal *samples*, not the
   statistical sample estimator); *N* − 1 in the Task Force and VU-DAMS
-  presets, as VU-DAMS, Kubios, pyHRV and NeuroKit2 do.  ``sdnn``, ``sdsd``, ``sd1``/``sd2``, ``sd_hr``,
-  ``cvnn``/``cvsd`` (and the BP/respiration SDs in the sibling modules) all
-  follow it, so they stay mutually consistent (e.g. ``cvnn == 100·sdnn/mean``).
+  presets, as VU-DAMS, Kubios, pyHRV and NeuroKit2 do.  ``sdnn``, ``sdsd``,
+  ``sd1``/``sd2``, ``sd_hr``, ``cvnn``/``cvsd`` (and the BP/respiration SDs in
+  the sibling modules) all follow it, so they stay mutually consistent (e.g.
+  ``cvnn == 100·sdnn/mean``).
   Never hard-code a divisor here: use ``sd(values, ddof_of(series))``.
 * **Normalised units** (``lf_nu``/``hf_nu``) use the LF/(LF+HF) form, not the
   Task-Force LF/(TotalPower-VLF) form, so they are robust to whichever bands the
