@@ -28,6 +28,9 @@ the [readme.MD](readme.MD) first for what the project *is*; this file describes
 * **Em-dashes** (`U+2014`) never; commas for step labelling
   ("Step 1, Check and clean the ECG"); `---` rules between top-level
   sections in Markdown.
+* **The person using spectHR is a *researcher***, never an "analyst" (nor
+  a "user" where the researcher is meant). spectHR is research software:
+  where clinical practice is relevant, name it as the other, distinct case.
 * **Names**: the project is *spectHR* (lower-s, upper-HR). The reference
   Pascal program is *CARSPAN* (all caps). Acronyms keep their case.
 * **Maths** uses LaTeX in `$...$` / `$$...$$`. Inline values use the

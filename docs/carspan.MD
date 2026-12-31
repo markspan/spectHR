@@ -982,7 +982,7 @@ module.
 | `T_EventFile.pas` ProcessEventFile | `src/spectHR/dataset/loaders/evt_loader.py` | `load_evt` | Ported | |
 | `T_DataCol.pas` TDataCol | `src/spectHR/session/_core.py` | `Samples`, `Events` | Ported | Immutable redesign |
 | `T_DataCor.pas` TDataCor | `src/spectHR/session/_core.py` | correction labels on `Events` | Partial | Functional correction model, no TCorKind taxonomy |
-| `T_DataCorrect.pas` AutoCorrect | `src/spectHR/dataset/preprocessing.py` + UI beat editor | `apply_beat_detection` + `PrepPlotWidget` | Deliberate replacement | Automatic interpolation replaced by manual beat editing in the UI -- a conscious design choice favouring analyst control over automated artefact substitution |
+| `T_DataCorrect.pas` AutoCorrect | `src/spectHR/dataset/preprocessing.py` + UI beat editor | `apply_beat_detection` + `PrepPlotWidget` | Deliberate replacement | Automatic interpolation replaced by manual beat editing in the UI -- a conscious design choice favouring researcher control over automated artefact substitution |
 | `T_AnaFunctions.pas` Taper | `src/spectHR/analysis/psd/_carspan.py` | `_carspan_taper` | Ported | Bit-for-bit faithful |
 | `T_AnaFunctions.pas` SOC (Path 1) | `src/spectHR/analysis/psd/_carspan.py` | `_events_periodogram` | Ported | Eq. 3.19, unit-impulse SOC |
 | `T_AnaFunctions.pas` SOC (Path 2) | `src/spectHR/analysis/psd/_carspan.py` | `_ibi_amplitude_periodogram` | Ported | Eq. 3.21, ~2 % agreement on manual example |
@@ -1033,7 +1033,7 @@ CARSPAN `TCorKind` taxonomy is not implemented.
 
 This is a **deliberate design choice**: spectHR replaces the automatic
 interpolation corrector with a manual beat editor (`PrepPlotWidget`), giving the
-analyst direct control over every correction rather than deferring to a
+researcher direct control over every correction rather than deferring to a
 heuristic algorithm. This is more appropriate for research use where the
 provenance of every beat matters.
 

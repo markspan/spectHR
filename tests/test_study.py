@@ -110,7 +110,7 @@ def test_the_edited_session_is_used_when_cached(study, tmp_path_factory):
     cache = tmp_path_factory.mktemp("cache")
     edited = load_recording(study / "GR4T01.evt", CARSPAN)
     first = next(iter(edited.epochs))
-    edited = replace(edited, epochs={first: edited.epochs[first]})   # the analyst's edit
+    edited = replace(edited, epochs={first: edited.epochs[first]})   # the researcher's edit
     cache_path(cache, study / "GR4T01.evt").write_bytes(pickle.dumps(edited))
     design = StudyDesign.load(study)
     for e in design.entries[1:]:

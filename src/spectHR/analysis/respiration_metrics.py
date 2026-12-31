@@ -37,7 +37,7 @@ of breathing (Grossman & Taylor, 2007): the same vagal drive produces a smaller
 HF peak when breathing is fast or shallow, and a breathing frequency that drifts
 *out of* the HF band (0.15-0.40 Hz, i.e. 9-24 breaths/min) breaks the assumption
 that HF power indexes RSA at all.  The actual statistical *correction* of HF for
-respiration is left to the analyst's statistics package (R / JASP); these two
+respiration is left to the researcher's statistics package (R / JASP); these two
 columns are the inputs that make that correction possible.
 
 References

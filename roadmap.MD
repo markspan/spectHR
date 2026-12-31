@@ -24,7 +24,7 @@ This is a living wish list with rationale, not a commitment. Items move to
   in the Results table and the CSV / HDF5 export automatically, so most **S**
   items are nearly free.
 * **Guiding principle:** spectHR reports descriptively and leaves inference to
-  the analyst's statistics package, the stance it already takes for LF/HF
+  the researcher's statistics package, the stance it already takes for LF/HF
   (Billman 2013). Every new composite or "balance" index inherits that caveat:
   ship the number, document the limits, do not imply a clean autonomic readout.
 
@@ -75,7 +75,7 @@ This is a living wish list with rationale, not a commitment. Items move to
 
 ### 1.1 Automatic artefact correction *(foundational)*
 
-spectHR flags suspect intervals for the analyst and never interpolates; only
+spectHR flags suspect intervals for the researcher and never interpolates; only
 degenerate (T) and too-long (TL) intervals are excluded automatically. Modern
 pipelines also offer automatic correction, and it changes every downstream
 number, so it must be an explicit, recorded choice:
@@ -86,7 +86,7 @@ number, so it must be an explicit, recorded choice:
 * An option to **exclude flagged intervals** from the metrics without
   interpolating (what `specthr-bench`'s robustness protocol emulates).
 * A per-epoch **data-quality column** (artefact %, count flagged / corrected, a
-  usable flag) so analysts can screen or exclude epochs. Pairs with
+  usable flag) so researchers can screen or exclude epochs. Pairs with
   `stationarity_z`.
 * Revisit the classifier's sensitivity to isolated ectopic and extra beats
   once the `specthr-bench` flagging results are in.
@@ -169,7 +169,7 @@ SBP series.
 The study export writes long-format tables ready for R / JASP and grand
 averages; a next step is a report of the design with basic inferential
 statistics per metric (repeated-measures and mixed designs), in the spirit of
-Alakazam's study reports, while inference stays the analyst's call.
+Alakazam's study reports, while inference stays the researcher's call.
 *Effort:* M–L.
 
 ### 3.2 PDF analysis report

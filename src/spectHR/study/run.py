@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Analyse every included recording of a study with one set of settings.
 
-Each recording is loaded the way the interface opens it: the analyst's edited
+Each recording is loaded the way the interface opens it: the researcher's edited
 session when one is cached (corrected beats, edited epochs), otherwise the raw
 file through the full preprocessing pipeline.  Its metrics table and, per
 epoch, its spectrum are kept for the grand averages.  A recording that fails
@@ -40,7 +40,7 @@ class RecordingResult:
 
     ``status`` is ``"ok"``, ``"no epochs"`` (loaded, but no active epoch or no
     beats) or ``"failed"`` (``error`` says why); ``source`` is ``"edited"``
-    when the analyst's cached session was used, else ``"raw"``.
+    when the researcher's cached session was used, else ``"raw"``.
     """
 
     entry: RecordingEntry

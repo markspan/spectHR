@@ -5,7 +5,7 @@
 The study is the data folder: every recording spectHR can read there, with
 the design saved next to them (:mod:`spectHR.study.design`).  Exporting runs
 every included recording through one set of settings on a worker thread (the
-analyst's edited version of a recording where one is cached), then writes the
+researcher's edited version of a recording where one is cached), then writes the
 tables (:func:`spectHR.study.export_study`) and the grand-average plots
 (:mod:`spectUI.study_plots`) into one new folder.  The window stays usable
 and the run can be cancelled.

@@ -12,7 +12,7 @@ the *how the codebase is shaped and how we work in it* brief.
 spectHR is a Python/PySide6 reimplementation of the CARSPAN HRV analyser
 (originally Delphi/Pascal). It loads cardiac recordings (XDF, VU-AMS EDF,
 CARSPAN EVT/NFF, RR text, Polar ECG, PhysioNet WFDB, BrainVision, BIOPAC AcqKnowledge),
-detects R-peaks, lets the analyst edit them,
+detects R-peaks, lets the researcher edit them,
 splits the recording into epochs, and computes time-domain, frequency-domain
 (PSD), Poincaré, blood-pressure, respiration/RSA and ICG/PEP metrics, plus
 spectrograms and respiration→HR transfer functions.
@@ -201,7 +201,7 @@ next to the recordings, each recording's person (default: file stem),
 session, group and `included` flag (Alakazam's subject-table semantics: a
 blank group never excludes). The within-subjects factor is the epoch labels.
 `run_study` loads each included recording with
-`load_recording(..., cache_dir=...)`, so the analyst's edited session
+`load_recording(..., cache_dir=...)`, so the researcher's edited session
 (`dataset.cache_path`) wins over the raw file; `aggregate.py` averages a
 person's recordings within a cell before averaging over persons;
 `export_study` writes the CSVs and JSON. The interface draws the PDFs

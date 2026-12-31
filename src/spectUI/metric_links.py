@@ -4,7 +4,7 @@
 """
 Where a Results column comes from: docstring anchor and source-code location.
 
-The Results dock lets the analyst right-click a column header to open the
+The Results dock lets the researcher right-click a column header to open the
 metric's *description* (the anchored section in ``spectHR/analysis/README.md``)
 and its *implementation* (the decorated function on GitHub).  Building those
 links is a presentation/help concern, not analysis, so it lives here in spectUI

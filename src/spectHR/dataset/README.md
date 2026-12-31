@@ -15,7 +15,7 @@ with `@register_loader(".ext", label="Format name")`
 file that normally accompanies another (the CARSPAN `.nff`).
 `readable_files(folder)` lists what spectHR can open in a folder (the
 workspace list and the study read it), `supported_extensions()` the formats,
-and `cache_path(cache_dir, file)` (in `spectHR.dataset`) where the analyst's
+and `cache_path(cache_dir, file)` (in `spectHR.dataset`) where the researcher's
 edited session of a recording is kept.
 `load(path)` dispatches on the suffix; [`loaders/__init__.py`](loaders/__init__.py)
 force-imports every loader module so its decorator runs.

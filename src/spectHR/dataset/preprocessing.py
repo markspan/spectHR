@@ -92,7 +92,7 @@ _ParamsLike = "WorkspaceView | dict | None"
 
 
 def _switched_off(session: Session, role: str) -> bool:
-    """Whether the analyst switched *role* off (``signal_map[role] == ""``)."""
+    """Whether the researcher switched *role* off (``signal_map[role] == ""``)."""
     return session.signal_map.get(role) == ""
 
 

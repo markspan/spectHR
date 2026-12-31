@@ -3,7 +3,7 @@
 """
 :class:`PlotExportDialog`, pick a destination, format, DPI and which docks to save.
 
-Shown after a results export when the analyst opts to export the figures too.
+Shown after a results export when the researcher opts to export the figures too.
 """
 from __future__ import annotations
 

@@ -6,7 +6,7 @@ A study is a folder holding all of a study's recordings, plus a design file
 (:data:`~spectHR.study.design.DESIGN_FILE`) saying who each recording belongs
 to, in which session and group, and whether it is included.  Running a study
 analyses every included recording with one set of settings (using the
-analyst's edited version where one exists), and the export writes long and
+researcher's edited version where one exists), and the export writes long and
 wide tables, grand averages over persons and grand-average spectra::
 
     from spectHR.study import StudyDesign, export_study, run_study

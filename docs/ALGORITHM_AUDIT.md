@@ -118,7 +118,7 @@ ventricular flutter), the known hard cases of that database.
 ## 2. IBI classification: a correct, inspection-first design (not a weak point)
 
 `classify_ibi` (`signal/ibi_classification.py`) is a deliberately conservative,
-analyst-in-the-loop artefact classifier, and for this tool that is the *right*
+researcher-in-the-loop artefact classifier, and for this tool that is the *right*
 design, not a compromise. Its strengths are real and specific:
 
 - **Local adaptivity.** A centred rolling window (default 20 beats) gives local
@@ -132,7 +132,7 @@ design, not a compromise. Its strengths are real and specific:
   SNS (short-normal-short compensatory-pause) heuristics classify the *shape*
   of an ectopic event. This is exactly the "beat classification" idea that the
   modern Lipponen & Tarvainen (2019) algorithm is celebrated for.
-- **No silent interpolation.** Flagged beats are surfaced for the analyst to
+- **No silent interpolation.** Flagged beats are surfaced for the researcher to
   correct; nothing is quietly replaced. For research where every substitution
   is a modelling decision, this is the methodologically correct stance
   (Berntson et al. 1990).
@@ -142,7 +142,7 @@ audit compared this classifier unfavourably with Lipponen & Tarvainen (2019),
 the automatic corrector inside Kubios. That comparison applied the wrong
 yardstick: L&T is optimised for *hands-off automatic correction* (it decides
 and interpolates for you), whereas spectHR's classifier is optimised for
-*inspectable, analyst-driven* review. These are different goals. L&T is an
+*inspectable, researcher-driven* review. These are different goals. L&T is an
 **alternative for a different use case, not an upgrade**. The spectHR classifier
 is a sound, well-designed method for what it is built to do.
 
