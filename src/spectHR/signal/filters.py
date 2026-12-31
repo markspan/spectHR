@@ -12,6 +12,8 @@ Public surface
 --------------
 butterworth_filter(values, srate, *, filter_type, cutoff, order) -> np.ndarray
     Design and apply a zero-phase Butterworth filter to a 1-D signal.
+bridge_gaps(values) -> np.ndarray
+    Linearly interpolate missing (NaN) samples.
 
 ``TimeSeries.filter`` is a thin wrapper that calls this function and handles
 in-place vs. copy semantics; existing call sites need no changes.
@@ -23,7 +25,7 @@ import scipy.signal as signal
 
 from spectHR.logger import logger
 
-__all__ = ["butterworth_filter"]
+__all__ = ["bridge_gaps", "butterworth_filter"]
 
 
 def butterworth_filter(
@@ -96,4 +98,25 @@ def butterworth_filter(
         btype, N, cutoff, srate,
     )
 
-    return signal.filtfilt(b, a, values)
+    # A recording with missing samples (NaN, e.g. a lost-signal gap in a
+    # PhysioNet record) is filtered across its gaps, which are linearly
+    # bridged and put back afterwards: filtfilt over a single NaN would
+    # otherwise turn the whole filtered signal NaN.
+    missing = ~np.isfinite(values)
+    if missing.all():
+        return values.copy()
+    if missing.any():
+        values = bridge_gaps(values)
+    out = signal.filtfilt(b, a, values)
+    out[missing] = np.nan
+    return out
+
+
+def bridge_gaps(values: np.ndarray) -> np.ndarray:
+    """*values* with non-finite samples linearly interpolated (held at the ends)."""
+    values = np.asarray(values, dtype=float)
+    finite = np.isfinite(values)
+    if finite.all() or not finite.any():
+        return values.copy()
+    idx = np.arange(values.size)
+    return np.interp(idx, idx[finite], values[finite])

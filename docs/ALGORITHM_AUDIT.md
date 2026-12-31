@@ -32,7 +32,7 @@ classification all stay exactly as they are.
 
 | Domain | Implementation | File | SOTA verdict |
 |---|---|---|---|
-| R-peak detection | `scipy.find_peaks` (height = median + 1.5·σ) on a prefiltered ECG, **plus sub-sample timing interpolation**; then manual correction | `signal/rpeak.py` | ✅ fit for purpose; sub-sample timing a real strength (see §1) |
+| R-peak detection | Pan–Tompkins QRS energy (5–15 Hz band-pass, derivative, squaring, 150 ms integration) with adaptive thresholds, T-wave rejection and search-back; R on the ECG maximum, **plus sub-sample timing interpolation**; then manual correction | `signal/rpeak.py` | ✅ validated on PhysioNet (§1); sub-sample timing a real strength |
 | ECG polarity | skewness of 5-20 Hz band-passed signal, peak-prominence tiebreaker | `signal/ecg.py` | ✅ sound |
 | IBI classification | centred rolling window (default 20 beats, ±3σ), T/TL excluded from own stats, SL / SNS morphology heuristics, **no silent interpolation** | `signal/ibi_classification.py` | ✅ correct design (see §2) |
 | PSD, Welch | 4 Hz cubic resample → `scipy.welch`; optional VU-DAMS quadratic window | `analysis/psd/_welch.py` | ✅ standard |
@@ -60,17 +60,26 @@ comparability caveats (§5) and optional additive methods, not defects.
 
 ---
 
-## 1. R-peak detection: fit for purpose, with a real sub-sample-timing strength
+## 1. R-peak detection: QRS-enhanced, with a real sub-sample-timing strength
 
-`detect_rpeaks` (`signal/rpeak.py`) has two stages, and the second is the one
-that matters most for HRV quality.
+`detect_rpeaks` (`signal/rpeak.py`) has three stages.
 
-**Peak picking.** Beats are found with an amplitude threshold
-(`median + 1.5·σ`) via `scipy.signal.find_peaks` on the prefiltered ECG, gated
-by a physiological refractory distance. For the clean laboratory ECG this
-tool targets, this reliably locates R-peaks, and it is backstopped by the
-mandatory classify-and-correct workflow (§2), so detection is a first pass the
-analyst reviews, not an unchecked final answer.
+**QRS detection (Pan & Tompkins 1985).** The ECG is band-passed to 5–15 Hz,
+differentiated, squared and integrated over 150 ms, which leaves energy where
+the QRS complex is and little at the T-wave, P-wave or baseline. Peaks of that
+energy are classified against running estimates of the signal and noise
+levels; a candidate within 360 ms of a beat with less than half its slope is
+a T-wave; after 1.66 mean RR intervals without a beat, the largest skipped
+candidate above half the threshold is recovered. Two safeguards the original
+lacks: one artefact cannot raise the signal level by more than a bounded step,
+and after 3 s without a beat the level is lowered. Missing samples are
+bridged (the ECG prefilter bridges them too, where a single NaN once turned
+the whole filtered ECG into NaN).
+
+**R location.** Each beat's R-peak is the maximum of the (polarity-corrected,
+prefiltered) ECG within 100 ms of its QRS energy, so the fiducial point is
+the same as before, and beats keep the 300 ms refractory distance
+(CARSPAN's `Trefr`).
 
 **Sub-sample timing interpolation (the strength).** Each detected peak's time
 is then refined to *fractional-sample* precision from the amplitude asymmetry
@@ -79,20 +88,30 @@ quality feature, not a nicety: R-peak times quantised to the ECG sample grid
 inject **sampling jitter** into the IBI series, which appears as spurious
 broadband / high-frequency power in the HRV spectrum. Sub-sample correction
 suppresses that jitter, and it is something many reference detectors omit
-entirely (they report the integer sample index). On the moderate sampling
-rates common in ambulatory and older recordings this materially improves the
-tachogram, and it means spectHR's pipeline can yield a *cleaner* spectrum than
-a more elaborate peak-picker that skips the refinement. This is state of the
-art and should be highlighted as such.
+entirely (they report the integer sample index).
 
-**Optional extension, not a fix.** The peak-picking stage itself is a simple
-threshold rather than a QRS-enhanced pipeline (Pan-Tompkins derivative /
-squaring / integration, or a NeuroKit-style gradient detector). That only
-matters on noisy, low-amplitude, or pathological ECG, i.e. field / ambulatory
-data outside this tool's core lab domain. If such data ever becomes a target,
-a QRS-enhanced detector is worth offering as a *selectable option* feeding the
-same sub-sample refinement and manual-review workflow. It is a use-case
-extension, not a correction of a deficiency.
+**Why it was replaced (spectHR 1.7.1 and earlier).** Until then beats were
+the peaks above one global threshold (`median + 1.5·σ`) of the prefiltered
+ECG. The paper benchmark showed what this audit had judged an edge case to be
+common: where T-waves are tall or the baseline wanders, T-waves cross the
+threshold. Against the expert annotations (150 ms match window, the paper
+records, the first hour of NSRDB), through the app's own pipeline:
+
+| Database | Detector | Sensitivity | Positive predictivity | Records > 99 % sensitivity |
+|---|---|---|---|---|
+| Fantasia (40) | threshold | 77.5 % | 65.8 % | 31 |
+| Fantasia (40) | Pan–Tompkins | 99.94 % | 99.70 % | 40 |
+| MIT-BIH (44) | threshold | 96.8 % | 90.3 % | 28 |
+| MIT-BIH (44) | Pan–Tompkins | 99.42 % | 98.07 % | 40 |
+| NSRDB (18) | threshold | 99.95 % | 95.4 % | 18 |
+| NSRDB (18) | Pan–Tompkins | 99.95 % | 98.5 % | 18 |
+
+Eight Fantasia records gave no beats at all (their NaN gaps); 26 others
+roughly twice too many. The median distance to the annotated beat is
+unchanged (7, 2 and 13 ms). On the CARSPAN example recordings both detectors
+find the same beats, matching CARSPAN's own R-tops (99.9–100 % within 50 ms).
+The weakest records are MIT-BIH 203 and 207 (multiform ventricular ectopy,
+ventricular flutter), the known hard cases of that database.
 
 ---
 

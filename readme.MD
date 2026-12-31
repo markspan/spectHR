@@ -901,6 +901,12 @@ Switching `rsp_source` re-points `rsp-[vuams]` and takes effect on the next repr
 
 ---
 
+## R-peak detection
+
+Beats are found in two steps. First the QRS complexes, as [Pan & Tompkins (1985)](#ref-pan1985) do it: the ECG is band-passed to 5–15 Hz (where the QRS has its energy, and the T-wave and baseline wander little), differentiated, squared and integrated over 150 ms, and the peaks of that energy are judged against running estimates of the signal and noise levels, so the detector follows amplitude changes through a recording. A candidate shortly after a beat with a flatter slope is taken as a T-wave; a beat missed during a long pause is recovered by searching back at half the threshold. Then each R-peak is placed on the maximum of the ECG itself near its QRS, and refined to a fraction of a sample from the amplitude of its two neighbours, which keeps sampling jitter out of the IBI series. Gaps of missing samples are bridged, with no beat placed inside one.
+
+Against the expert annotations of PhysioNet's Fantasia, MIT-BIH and Normal Sinus Rhythm databases the detector finds 99.4–99.95 % of the beats with 98–99.7 % of its detections correct; [docs/ALGORITHM_AUDIT.md](docs/ALGORITHM_AUDIT.md#1-r-peak-detection-qrs-enhanced-with-a-real-sub-sample-timing-strength) has the tables. In spectHR 1.7.1 and earlier, beats were the peaks above one global amplitude threshold, which also caught the T-waves on many ECGs. Detection remains a first pass: the next step marks every doubtful interval for you to review.
+
 ## IBI Classification
 
 After R-peak detection, each inter-beat interval is classified before any metrics are computed. The beat colour in the ECG plot reflects its label:
@@ -951,7 +957,7 @@ Users familiar with CARSPAN will notice several differences in the classificatio
 
 #### 1. Refractory period: implemented at detection, not classification
 
-CARSPAN enforces a hardware refractory period $T_\text{refr} = 300~\text{ms}$ at the classification stage, rejecting any detected interval shorter than this. spectHR implements the equivalent constraint earlier in the pipeline as the `min_peak_distance_ms` parameter passed to `scipy.signal.find_peaks`. Any two candidate peaks closer than 300 ms simply cannot both be detected. This approach prevents the false detection from entering the data in the first place. The effect on the classified IBI series is identical.
+CARSPAN enforces a hardware refractory period $T_\text{refr} = 300~\text{ms}$ at the classification stage, rejecting any detected interval shorter than this. spectHR implements the equivalent constraint earlier in the pipeline, as the `min_peak_distance_ms` parameter of the R-peak detector: of two R-peaks closer than 300 ms, only the taller is kept. This approach prevents the false detection from entering the data in the first place. The effect on the classified IBI series is identical.
 
 #### 2. Window type: centred rather than causal
 
@@ -1942,6 +1948,9 @@ Mulder, L.J.M. (1992). Measurement and analysis methods of heart rate and respir
 
 <a id="ref-mulder2004"></a>
 Mulder, L.J.M., de Waard, D., & Brookhuis, K.A. (2004). Estimating mental effort using heart rate and heart rate variability. In N.A. Stanton, A. Hedge, K. Brookhuis, E. Salas, & H. Hendrick (Eds.), *Handbook of Human Factors and Ergonomics Methods* (pp. 20.1–20.8). Boca Raton: CRC Press. https://doi.org/10.1201/9780203489925.ch20
+
+<a id="ref-pan1985"></a>
+Pan, J., & Tompkins, W.J. (1985). A real-time QRS detection algorithm. *IEEE Transactions on Biomedical Engineering*, BME-32(3), 230–236. https://doi.org/10.1109/TBME.1985.325532
 
 <a id="ref-peabody2023"></a>
 Peabody, J.E., Ryznar, R., Ziesmann, M.T., & Gillman, L. (2023). A systematic review of heart rate variability as a measure of stress in medical professionals. *Cureus*, 15(1), e34345. https://doi.org/10.7759/cureus.34345
