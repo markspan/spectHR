@@ -74,8 +74,8 @@ normalisation, downsampling for rendering) but never signal processing.
 - `Events`, a point process with per-point labels (R-peaks live here as
   `events["hrv"]`; R-peak *edits* are functional methods on `Events`, which
   also record them: `edits` marks each beat `"added"`/`"moved"`, `deleted`
-  keeps the removed times, both `None` when unedited; the Beat review
-  metrics count them).
+  keeps the removed times, both `None` when unedited; the data-quality
+  report counts them).
 - `Intervals`, labelled spans (breath phases live here as `intervals["breath"]`
   with `"INH"`/`"EXH"` labels).
 - `Epoch(label, start, end, active)`, analysis windows.
@@ -210,6 +210,21 @@ person's recordings within a cell before averaging over persons;
 `export_study` writes the CSVs and JSON. The interface draws the PDFs
 (`spectUI/study_plots.py`, warm `GRAND_AVERAGE` theme colours) and runs the
 export on a worker thread (`StudyController`).
+
+## Reports (`spectHR/quality/`, `spectUI/reports/`)
+
+Two report commands, ribbon group *Reports*. **Data quality** (per recording):
+`spectHR.quality.quality_report(session, settings)` counts intervals per
+classification label, flagged/excluded shares, the researcher's edits, gaps
+and missing ECG per epoch, and gives a good/check/poor status with reasons
+(thresholds are module constants). These counts are deliberately *not*
+Results-table metrics. **Grand averages** (per study): `StudyController.report`
+runs `run_study` off-thread without exporting; each `RecordingResult` carries
+its `quality`. `spectUI/reports/` lays both out: builders return a
+`ReportDocument` (themed HTML + PNG figures + CSV tables), `ReportWindow`
+shows it non-modally and saves HTML (figures embedded), PDF or CSV. Figures
+come from `study_plots`' `*_figure(s)` builders, so the PDFs and the report
+draw the same plots.
 
 ## Settings: one file, manual save
 

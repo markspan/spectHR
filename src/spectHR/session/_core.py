@@ -186,21 +186,22 @@ class Events:
 
     # --- the researcher's edits ---
 
-    def _edit_marks(self) -> np.ndarray:
-        """``edits`` as a writable array, blank where nothing was edited."""
+    def edit_marks(self) -> np.ndarray:
+        """Per beat ``""``, ``"added"`` or ``"moved"`` (a writable copy)."""
         if self.edits is None:
             return np.full(self.times.shape, "", dtype=object)
         return np.array(self.edits, dtype=object)
 
-    def _deleted_times(self) -> np.ndarray:
+    def deleted_times(self) -> np.ndarray:
+        """The times of the beats the researcher deleted (empty when none)."""
         return np.empty(0) if self.deleted is None else np.asarray(self.deleted)
 
     def edit_counts(self) -> dict[str, int]:
         """How many beats were ``added``, ``moved`` and ``deleted``."""
-        marks = self._edit_marks()
+        marks = self.edit_marks()
         return {"added": int(np.sum(marks == "added")),
                 "moved": int(np.sum(marks == "moved")),
-                "deleted": int(self._deleted_times().size)}
+                "deleted": int(self.deleted_times().size)}
 
     # --- derived (cached) ---
 
@@ -250,7 +251,7 @@ class Events:
         """Return a zero-copy view restricted to ``[start, end]`` (O(log n))."""
         i = int(np.searchsorted(self.times, start, side="left"))
         j = int(np.searchsorted(self.times, end,   side="right"))
-        deleted = self._deleted_times()
+        deleted = self.deleted_times()
         deleted = deleted[(deleted >= start) & (deleted <= end)]
         return Events(self.times[i:j], self.labels[i:j],
                       None if self.edits is None else self.edits[i:j], deleted)
@@ -277,11 +278,11 @@ class Events:
         j = int(np.searchsorted(self.times, end,   side="right"))
         times  = np.concatenate([self.times[:i],  other.times,  self.times[j:]])
         labels = np.concatenate([self.labels[:i], other.labels, self.labels[j:]])
-        mine, theirs = self._edit_marks(), other._edit_marks()
+        mine, theirs = self.edit_marks(), other.edit_marks()
         edits = np.concatenate([mine[:i], theirs, mine[j:]])
-        kept = self._deleted_times()
+        kept = self.deleted_times()
         kept = kept[(kept < start) | (kept > end)]
-        return Events(times, labels, edits, np.concatenate([kept, other._deleted_times()]))
+        return Events(times, labels, edits, np.concatenate([kept, other.deleted_times()]))
 
     # --- single-beat editing (functional; used by interactive R-peak editors) ---
 
@@ -292,7 +293,7 @@ class Events:
         return Events(
             np.insert(self.times, idx, float(t)),
             np.insert(self.labels, idx, label),
-            np.insert(self._edit_marks(), idx, "added"),
+            np.insert(self.edit_marks(), idx, "added"),
             self.deleted,
         )
 
@@ -308,7 +309,7 @@ class Events:
         times = self.times.copy()
         idx = int(np.argmin(np.abs(times - old_t)))
         times[idx] = float(new_t)
-        marks = self._edit_marks()
+        marks = self.edit_marks()
         if marks[idx] != "added":
             marks[idx] = "moved"
         order = np.argsort(times, kind="stable")
@@ -324,8 +325,8 @@ class Events:
         if self.times.size == 0:
             return self
         idx = int(np.argmin(np.abs(self.times - t)))
-        marks = self._edit_marks()
-        deleted = self._deleted_times()
+        marks = self.edit_marks()
+        deleted = self.deleted_times()
         if marks[idx] != "added":
             deleted = np.append(deleted, self.times[idx])
         return Events(np.delete(self.times, idx), np.delete(self.labels, idx),

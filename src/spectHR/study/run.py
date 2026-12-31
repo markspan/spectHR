@@ -18,6 +18,7 @@ from typing import Callable
 import numpy as np
 
 from spectHR._version import __version__
+from spectHR.quality import QualityReport, quality_report
 from spectHR.session import AnalysisConfig
 from spectHR.study.design import RecordingEntry, StudyDesign
 
@@ -53,6 +54,8 @@ class RecordingResult:
     columns: tuple[str, ...] = ()
     values: np.ndarray = field(default_factory=lambda: np.empty((0, 0)))
     spectra: dict[str, Spectrum] = field(default_factory=dict)
+    #: The recording's data-quality report (:mod:`spectHR.quality`).
+    quality: QualityReport | None = None
 
     def value(self, epoch: str, column: str) -> float:
         """The value of *column* in *epoch* (NaN when absent)."""
@@ -160,6 +163,7 @@ def _analyse(design: StudyDesign, entry: RecordingEntry, workspace, cache_dir) -
         columns=tuple(table.columns),
         values=np.asarray(table.values, dtype=float),
         spectra=_spectra(table),
+        quality=quality_report(session, workspace),
     )
 
 

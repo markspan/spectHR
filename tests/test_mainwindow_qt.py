@@ -71,6 +71,15 @@ assert bp_dock.isClosed(), "BP dock should be closed without BP"
 w._apply_dock_availability(make_session(with_bp=True))
 assert bp_act.isEnabled(), "BP view action should re-enable when BP is present"
 
+# The data-quality report opens, non-modal, for the open recording.
+w._session = make_session(with_bp=True)
+w.show_quality_report()
+(report,) = w._report_windows
+assert not report.isModal() and report.isVisible()
+text = report.browser.toPlainText()
+assert text.startswith("Data quality: s") and "Intervals per label" in text, text[:200]
+assert set(report.report.figures) == {"tachogram.png", "flagged.png"}
+
 print("MAINWINDOW_OK")
 """
 

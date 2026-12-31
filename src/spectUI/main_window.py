@@ -135,6 +135,7 @@ class MainWindow(QMainWindow):
         self._study = StudyController(self, lambda: self._parameters)
         self._study.design_changed.connect(self._on_design_changed)
         self._applied_signals = None   # the selection the open recording follows
+        self._report_windows: list = []  # open report windows (not modal)
 
         # Debounced "data changed → save edited Session to the cache" timer.
         self._cache_timer = QTimer(self)
@@ -491,6 +492,24 @@ class MainWindow(QMainWindow):
             return
         self._coordinator.ensure_ready([results])
         results.export()
+
+    def show_quality_report(self) -> None:
+        """Open the data-quality report of the open recording (Reports group)."""
+        if self._session is None:
+            return
+        from spectHR.quality import quality_report
+        from spectUI.reports.quality import quality_document
+        from spectUI.reports.window import ReportWindow
+
+        document = quality_document(quality_report(self._session, self._parameters),
+                                    self._session)
+        window = ReportWindow(document, self._parameters.output_dir, self)
+        self._report_windows = [w for w in self._report_windows if w.isVisible()] + [window]
+        window.show()
+
+    def show_grand_average_report(self) -> None:
+        """Analyse the study and open its grand-average report (Reports group)."""
+        self._study.report()
 
     def edit_study_design(self) -> None:
         """Edit who each recording in the data folder is (Study menu)."""

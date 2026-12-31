@@ -82,6 +82,7 @@ RIBBON: tuple[RibbonTabSpec, ...] = (
         RibbonGroupSpec("Settings", ("settings_load", "settings_save", "settings_edit")),
         RibbonGroupSpec("Data", ("directories",)),
         RibbonGroupSpec("Study", ("study_design", "export_study")),
+        RibbonGroupSpec("Reports", ("quality_report", "grand_average_report")),
         RibbonGroupSpec("Export", ("export_results", "export_plots")),
     )),
     RibbonTabSpec("preprocess", "Preprocess", "primary_light", (
@@ -117,6 +118,7 @@ MENUS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("&Data", ("export_results", "export_plots", SEPARATOR, "reload_raw",
                "invert_ecg", "retrigger", "retrigger_epoch")),
     ("S&tudy", ("study_design", "export_study")),
+    ("&Reports", ("quality_report", "grand_average_report")),
     ("&View", (DOCKS, SEPARATOR, LAYOUTS)),
     ("&Help", ("docs", "releases", SEPARATOR, "about")),
 )

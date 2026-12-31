@@ -1,6 +1,7 @@
 # Copyright (C) 2025 Mark Span <m.m.span@rug.nl>
 # SPDX-License-Identifier: GPL-2.0-only
-"""The Study commands of the main window: edit the design, export the study.
+"""The Study commands of the main window: edit the design, export the study,
+report its grand averages.
 
 The study is the data folder: every recording spectHR can read there, with
 the design saved next to them (:mod:`spectHR.study.design`).  Exporting runs
@@ -33,18 +34,22 @@ from spectHR.study import (
 from spectUI.widgets.signals_dialog import SignalSelectionDialog
 from spectUI.widgets.study_dialog import StudyDesignDialog
 
-__all__ = ["StudyController", "StudyExportWorker"]
+__all__ = ["StudyController", "StudyWorker"]
 
 
-class StudyExportWorker(QObject):
-    """Runs a study and writes its export; lives on a worker thread."""
+class StudyWorker(QObject):
+    """Runs a study on a worker thread and, given *out_dir*, exports it there.
+
+    Emits :attr:`finished` with ``(out_dir, StudyResults)``, ``out_dir``
+    ``None`` for a run without export (the grand-average report).
+    """
 
     progress = Signal(int, int, str)        # (done, total, recording)
-    finished = Signal(object, object)       # (out_dir, StudyResults)
+    finished = Signal(object, object)       # (out_dir or None, StudyResults)
     failed = Signal(str)
 
     def __init__(self, design: StudyDesign, workspace: dict, cache_dir: Path,
-                 out_dir: Path) -> None:
+                 out_dir: Path | None = None) -> None:
         super().__init__()
         self._design = design
         self._workspace = workspace
@@ -60,11 +65,12 @@ class StudyExportWorker(QObject):
         try:
             results = run_study(self._design, self._workspace, cache_dir=self._cache_dir,
                                 progress=self.progress.emit, cancelled=lambda: self._cancel)
-            export_study(results, self._out_dir)
-            self._plots(results)
+            if self._out_dir is not None:
+                export_study(results, self._out_dir)
+                self._plots(results)
             self.finished.emit(self._out_dir, results)
         except Exception as exc:   # noqa: BLE001, reported to the user, never crash the thread
-            logger.exception("Study export failed")
+            logger.exception("Study run failed")
             self.failed.emit(f"{type(exc).__name__}: {exc}")
 
     def _plots(self, results) -> None:
@@ -96,7 +102,9 @@ class StudyController(QObject):
         self._window = window
         self._parameters = parameters
         self._thread: QThread | None = None
-        self._worker: StudyExportWorker | None = None
+        self._worker: StudyWorker | None = None
+        self._on_done: Callable | None = None
+        self._report_windows: list = []
         self._progress: QProgressDialog | None = None
 
     # -- design ------------------------------------------------------------
@@ -177,31 +185,48 @@ class StudyController(QObject):
         """Ask for a folder, then analyse and export the whole study."""
         if self.is_running():
             return
-        design = self._design()
+        design = self._included_design("Export study")
         if design is None:
-            return
-        n = len(design.included())
-        if n == 0:
-            QMessageBox.information(self._window, "Export study",
-                                    "No recording is included in the study design.")
             return
         parent = QFileDialog.getExistingDirectory(
             self._window, "Export study into…", str(self._parameters().output_dir))
         if not parent:
             return
         stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M")
-        out_dir = Path(parent) / f"study_{design.folder.name}_{stamp}"
+        self._run(design, "Export study", self._on_exported,
+                  Path(parent) / f"study_{design.folder.name}_{stamp}")
 
+    def report(self) -> None:
+        """Analyse the study and open its grand-average report."""
+        if self.is_running():
+            return
+        design = self._included_design("Grand-average report")
+        if design is not None:
+            self._run(design, "Grand-average report", self._on_report)
+
+    def _included_design(self, title: str) -> StudyDesign | None:
+        design = self._design()
+        if design is not None and not design.included():
+            QMessageBox.information(self._window, title,
+                                    "No recording is included in the study design.")
+            return None
+        return design
+
+    def _run(self, design: StudyDesign, title: str, on_done: Callable,
+             out_dir: Path | None = None) -> None:
+        """Run the study on a worker thread behind a cancellable progress dialog;
+        *on_done* receives ``(out_dir, results)``."""
+        n = len(design.included())
         self._progress = QProgressDialog(f"Analysing {n} recordings…", "Cancel", 0, n,
                                          self._window)
-        self._progress.setWindowTitle("Export study")
+        self._progress.setWindowTitle(title)
         self._progress.setWindowModality(Qt.WindowModality.WindowModal)
         self._progress.setMinimumDuration(0)
 
+        self._on_done = on_done
         self._thread = QThread(self)
         settings = self._parameters()
-        self._worker = StudyExportWorker(design, settings.to_dict(), settings.cache_dir,
-                                         out_dir)
+        self._worker = StudyWorker(design, settings.to_dict(), settings.cache_dir, out_dir)
         self._worker.moveToThread(self._thread)
         self._thread.started.connect(self._worker.run)
         self._worker.progress.connect(self._on_progress)
@@ -218,6 +243,7 @@ class StudyController(QObject):
                                         else "Writing tables and plots…")
 
     def _finish(self) -> None:
+        self._on_done = None
         if self._progress is not None:
             self._progress.reset()
             self._progress = None
@@ -227,8 +253,13 @@ class StudyController(QObject):
             self._thread = None
         self._worker = None
 
-    def _on_finished(self, out_dir: Path, results) -> None:
+    def _on_finished(self, out_dir: Path | None, results) -> None:
+        on_done = self._on_done
         self._finish()
+        if on_done is not None:
+            on_done(out_dir, results)
+
+    def _on_exported(self, out_dir: Path, results) -> None:
         warnings = results.warnings()
         text = (f"Analysed {len(results.ok)} of {len(results.design.included())} included "
                 f"recordings.\nWritten to:\n{out_dir}")
@@ -240,6 +271,16 @@ class StudyController(QObject):
         logger.info(f"Study exported to {out_dir}")
         QMessageBox.information(self._window, "Export study", text)
 
+    def _on_report(self, _out_dir, results) -> None:
+        from spectUI.reports.grand_average import grand_average_document
+        from spectUI.reports.window import ReportWindow
+
+        settings = self._parameters()
+        document = grand_average_document(results, settings.to_dict())
+        window = ReportWindow(document, settings.output_dir, self._window)
+        self._report_windows = [w for w in self._report_windows if w.isVisible()] + [window]
+        window.show()
+
     def _on_failed(self, message: str) -> None:
         self._finish()
-        QMessageBox.critical(self._window, "Export study", f"The export failed:\n{message}")
+        QMessageBox.critical(self._window, "Study", f"The study run failed:\n{message}")

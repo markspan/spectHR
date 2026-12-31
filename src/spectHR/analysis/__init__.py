@@ -37,7 +37,6 @@ from spectHR.analysis import (
     icg_metrics,          # noqa: F401  (pep, pep_b/c/q_ms, pep_n_beats, heather_index)
     respiration_metrics,  # noqa: F401  (resp_freq, hf_resp_in_band, resp_mvo/svo, rsa/rsa0)
     transfer_metrics,     # noqa: F401  (transfer_band_metrics)
-    review_metrics,       # noqa: F401  (beats added/moved/deleted, intervals per label)
 )
 # isort: on
 from spectHR.analysis.registry import (

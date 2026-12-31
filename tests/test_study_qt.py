@@ -22,7 +22,7 @@ from PySide6.QtWidgets import QApplication, QTreeWidget
 data, preset, tmp = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])
 app = QApplication([])
 from spectUI.parameters import populate_tree
-from spectUI.study_controller import StudyExportWorker
+from spectUI.study_controller import StudyWorker
 from spectUI.widgets.study_dialog import StudyDesignDialog
 from spectHR.study import DESIGN_FILE, StudyDesign
 
@@ -84,8 +84,8 @@ saved.entries[1].included = True
 saved.save()
 out = tmp / "export"
 done = []
-worker = StudyExportWorker(StudyDesign.load(study), json.loads(preset.read_text("utf-8")),
-                           tmp / "cache", out)
+worker = StudyWorker(StudyDesign.load(study), json.loads(preset.read_text("utf-8")),
+                     tmp / "cache", out)
 worker.finished.connect(lambda path, results: done.append((path, results)))
 worker.failed.connect(lambda message: done.append(("failed", message)))
 worker.run()                                   # synchronously, for the test
@@ -95,6 +95,29 @@ for expected in ("metrics_wide.csv", "grand_averages.csv", "design.json",
                  "grand_average_spectra.pdf", "grand_average_metrics.pdf"):
     assert expected in files, (expected, files)
 assert (out / "grand_average_metrics.pdf").read_bytes()[:4] == b"%PDF"
+
+# --- the grand-average report: a run without export, then the document -----
+results = done[0][1]
+assert all(r.quality is not None for r in results.ok)
+report_run = []
+worker = StudyWorker(StudyDesign.load(study), json.loads(preset.read_text("utf-8")),
+                     tmp / "cache")
+worker.finished.connect(lambda path, res: report_run.append((path, res)))
+worker.run()
+assert report_run and report_run[0][0] is None
+from spectUI.reports.grand_average import grand_average_document
+from spectUI.reports.window import ReportWindow, write_pdf
+document = grand_average_document(report_run[0][1], json.loads(preset.read_text("utf-8")))
+assert "spectra.png" in document.figures and "metrics-1.png" in document.figures
+assert "RMSSD" in document.body and "Data quality" in document.body
+window = ReportWindow(document, tmp)
+window.show()
+assert window.browser.toPlainText().startswith("Grand averages")
+html_path = document.write_html(tmp / "ga.html")
+assert "data:image/png;base64," in html_path.read_text("utf-8")
+assert write_pdf(document, tmp / "ga.pdf").read_bytes()[:4] == b"%PDF"
+names = {p.name for p in document.write_csv(tmp)}
+assert names == {f"{document.stem}_grand_averages.csv", f"{document.stem}_quality.csv"}, names
 print("STUDY_QT_OK")
 """
 

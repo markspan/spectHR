@@ -67,6 +67,16 @@ ACTIONS: tuple[ActionSpec, ...] = (
     ActionSpec("export_study", "Export &study…", "Export\nstudy", "export_study",
                "Analyse every included recording and write tables, grand averages and plots",
                Icon.STUDY_EXPORT, "Ctrl+Alt+E"),
+    # -- Reports ----------------------------------------------------------------
+    ActionSpec("quality_report", "Data &quality report…", "Data\nquality",
+               "show_quality_report",
+               "The open recording's data quality: flagged and excluded intervals, "
+               "your corrections, gaps and channels, per epoch",
+               Icon.QUALITY_REPORT, "Ctrl+Shift+Q", needs_session=True),
+    ActionSpec("grand_average_report", "&Grand-average report…", "Grand\naverages",
+               "show_grand_average_report",
+               "Analyse the study and report its design, data quality and grand averages",
+               Icon.GRAND_AVERAGE_REPORT, "Ctrl+Alt+G"),
     # -- Preprocessing -----------------------------------------------------------
     ActionSpec("reload_raw", "&Reload raw recording", "Reload\nraw", "reload_raw",
                "Discard the cached edits and re-read the raw recording",
