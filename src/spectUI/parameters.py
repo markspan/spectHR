@@ -110,6 +110,11 @@ _DEFAULT: dict = {
             "display_filtered": False,
         },
     },
+    "Statistics": {
+        # Divisor of every beat-series SD (SDNN, SD1, SD2, ...): "N" as CARSPAN,
+        # "N-1" as the Task Force (Kubios, NeuroKit2).
+        "sd_divisor": "N",
+    },
     "Calibration": {
         "bp_scale": 0.125,
         "bp_zero":  0.0,

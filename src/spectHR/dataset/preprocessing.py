@@ -74,13 +74,6 @@ __all__ = [
 _ParamsLike = "WorkspaceView | dict | None"
 
 
-def _as_view(params: _ParamsLike) -> WorkspaceView:
-    """Return a :class:`WorkspaceView` whatever form *params* arrives in."""
-    if isinstance(params, WorkspaceView):
-        return params
-    return WorkspaceView(params)
-
-
 # ---------------------------------------------------------------------------
 # Channel resolution (the device-aware layer)
 # ---------------------------------------------------------------------------
@@ -331,7 +324,7 @@ def retrigger_beats_per_epoch(session: Session, params: _ParamsLike = None) -> S
     if ecg is None or ecg.times.size < 2:
         return session
 
-    cardio = _as_view(params).cardio_params
+    cardio = WorkspaceView.of(params).cardio_params
     filtered = filter_ecg(ecg, cardio)
 
     hrv: Events = Events(np.empty(0, dtype=np.float64), np.empty(0, dtype=object))
@@ -416,7 +409,7 @@ def apply_beat_detection(session: Session, params: _ParamsLike = None) -> Sessio
     if ecg is None or ecg.times.size < 2:
         return session
 
-    cardio = _as_view(params).cardio_params
+    cardio = WorkspaceView.of(params).cardio_params
     filtered = filter_ecg(ecg, cardio)
     try:
         hrv = Events.detect(
@@ -453,7 +446,7 @@ def apply_bp_calibration(session: Session, params: _ParamsLike = None) -> Sessio
     if bp is None:
         return session
 
-    scale, zero = _as_view(params).bp_calibration
+    scale, zero = WorkspaceView.of(params).bp_calibration
     if scale == 0.0:
         return session
 
@@ -490,7 +483,7 @@ def apply_rsp_source(session: Session, params: _ParamsLike = None) -> Session:
     if resolve_resp(session) is not None or _switched_off(session, "resp"):
         return session   # native respiration present (or respiration switched off)
 
-    source = _as_view(params).rsp_source
+    source = WorkspaceView.of(params).rsp_source
     key = "icg" if source == "icg" else "accel_rsp"
 
     sig = session.samples.get(key)
@@ -592,7 +585,7 @@ def apply_breath_phases(session: Session, params: _ParamsLike = None) -> Session
     """
     if session.breath is not None or session.hrv is None:
         return session
-    view = _as_view(params)
+    view = WorkspaceView.of(params)
 
     try:
         if view.rsp_per_epoch:

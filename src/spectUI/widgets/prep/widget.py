@@ -30,7 +30,7 @@ from matplotlib.patches import FancyArrowPatch
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QComboBox, QWidget
 
-from spectHR.config import CardioParams, WorkspaceView
+from spectHR.config import WorkspaceView
 from spectHR.session import Session
 from spectHR.signal.decimation import decimate_minmax
 from spectUI.common import style_axis_clean
@@ -118,7 +118,7 @@ class PrepPlotWidget(TimelineView):
         return [self.mode_selector]
 
     def _build_model(self, session: Session, config) -> PrepModel:
-        return PrepModel.build(session, self._cardio_params(config))
+        return PrepModel.build(session, WorkspaceView.of(config).cardio_params)
 
     def _on_loaded(self) -> None:
         """Reset transient drawing state for the freshly built figure."""
@@ -493,20 +493,3 @@ class PrepPlotWidget(TimelineView):
             self.dataEdited.emit()
 
         self._classify_scheduler.submit("prep_classify", compute, on_done)
-
-    # ------------------------------------------------------------------
-    # Helpers
-    # ------------------------------------------------------------------
-
-    @staticmethod
-    def _cardio_params(config) -> CardioParams:
-        """Resolve :class:`CardioParams` from the workspace *config*.
-
-        Accepts a :class:`~spectHR.config.WorkspaceView` (the usual
-        ``Parameters`` instance), a raw workspace dict, or ``None``.
-        """
-        if isinstance(config, WorkspaceView):
-            return config.cardio_params
-        if isinstance(config, dict):
-            return WorkspaceView(config).cardio_params
-        return CardioParams()

@@ -131,6 +131,9 @@ _TRIVIAL_HELPERS = frozenset({
     "median_dt",
     "rpeak_sample_indices",
     "poincare_cloud",       # builds the point cloud; the maths is the next call
+    "sd",                   # the configured SD / variance (analysis._dispersion),
+    "var",                  # a statistics primitive like np.std
+    "ddof_of",
 })
 
 # EpochContext cached-properties bridge a metric to the function that fills them.

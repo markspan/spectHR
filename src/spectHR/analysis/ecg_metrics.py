@@ -54,16 +54,17 @@ workspace ``psd_method`` and a cached PSD the frequency metrics reuse.
 
 Conventions (read before "correcting" anything)
 ------------------------------------------------
-* **Standard deviation uses the population estimator (``ddof=0``, divide by
-  N), never the N-1 sample estimator.**  This is deliberate CARSPAN parity:
-  every original SD routine divides by the count, not count-1 (``T_EventFile.pas``
-  ``GetSampMeanAndStdDev`` → ``SqrSum/((IdxE-IdxB)+1) - Sqr(Mean)``;
-  ``T_DataCorrect.pas`` ``SDSum/ValCount``; ``T_AnaFunctions.pas``
-  ``DataSum2/NData.Count``).  ``sdnn``, ``sdsd``, ``sd1``/``sd2``, ``sd_hr``,
+* **The standard-deviation divisor is a setting** (``Statistics.sd_divisor``,
+  :mod:`spectHR.analysis._dispersion`): *N* by default and in the CARSPAN
+  presets, as every original SD routine divides by the count
+  (``T_EventFile.pas`` ``GetSampMeanAndStdDev`` → ``SqrSum/((IdxE-IdxB)+1) -
+  Sqr(Mean)``; ``T_DataCorrect.pas`` ``SDSum/ValCount``; ``T_AnaFunctions.pas``
+  ``DataSum2/NData.Count``; "Samp" there means signal *samples*, not the
+  statistical sample estimator); *N* − 1 in the Task Force preset, as Kubios,
+  pyHRV and NeuroKit2 do.  ``sdnn``, ``sdsd``, ``sd1``/``sd2``, ``sd_hr``,
   ``cvnn``/``cvsd`` (and the BP/respiration SDs in the sibling modules) all
   follow it, so they stay mutually consistent (e.g. ``cvnn == 100·sdnn/mean``).
-  The name "Samp" in the Pascal refers to signal *samples*, not the statistical
-  sample estimator.  Do not switch any of these to ``ddof=1``.
+  Never hard-code a divisor here: use ``sd(values, ddof_of(series))``.
 * **Normalised units** (``lf_nu``/``hf_nu``) use the LF/(LF+HF) form, not the
   Task-Force LF/(TotalPower-VLF) form, so they are robust to whichever bands the
   workspace defines and always sum to 100; ``total_power`` is the sum of the
@@ -87,6 +88,7 @@ import builtins  # this module's `min`/`max` metrics shadow the builtins; qualif
 
 import numpy as np
 
+from spectHR.analysis._dispersion import ddof_of, sd
 from spectHR.analysis.epoch_context import EpochContext
 from spectHR.analysis.ibi_helpers import ibi_clean_ms, successive_diffs_ms
 from spectHR.analysis.poincare import (
@@ -172,9 +174,9 @@ def max(series) -> float:
 # ===========================================================================
 # Time-domain, variability
 #
-# All SDs below (and the CV / Poincaré metrics derived from them) use numpy's
-# default population estimator (ddof=0); this is CARSPAN parity, see the module
-# docstring "Conventions". Do not switch to ddof=1.
+# All SDs below (and the CV / Poincaré metrics derived from them) divide by
+# N - ddof_of(series): the Statistics.sd_divisor setting, see the module
+# docstring "Conventions".
 # ===========================================================================
 
 
@@ -188,15 +190,13 @@ def rmssd(series) -> float:
 @epoch_metric(label="SDNN", unit="ms", family=Family.TIME_DOMAIN, decimals=1)
 def sdnn(series) -> float:
     """Standard deviation of all valid IBIs (ms)."""
-    ibi_ms = ibi_clean_ms(series)
-    return float(np.std(ibi_ms)) if ibi_ms.size else np.nan
+    return sd(ibi_clean_ms(series), ddof_of(series))
 
 
 @epoch_metric(label="SDSD", unit="ms", family=Family.TIME_DOMAIN, decimals=1)
 def sdsd(series) -> float:
     """Standard deviation of successive differences (ms)."""
-    d = successive_diffs_ms(series)
-    return float(np.std(d)) if d.size else np.nan
+    return sd(successive_diffs_ms(series), ddof_of(series))
 
 
 # ===========================================================================
@@ -838,7 +838,7 @@ def sd_hr(series) -> float:
     """SD of the per-beat instantaneous heart rate (bpm)."""
     ibi = ibi_clean_ms(series)
     ibi = ibi[ibi > 0]
-    return float(np.std(60000.0 / ibi)) if ibi.size >= 2 else np.nan
+    return sd(60000.0 / ibi, ddof_of(series)) if ibi.size >= 2 else np.nan
 
 
 @epoch_metric(label="CVNN", unit="%", family=Family.TIME_DOMAIN, decimals=2)
@@ -848,7 +848,7 @@ def cvnn(series) -> float:
     if ibi.size < 2:
         return np.nan
     m = float(np.mean(ibi))
-    return float(100.0 * np.std(ibi) / m) if m > 0 else np.nan
+    return 100.0 * sd(ibi, ddof_of(series)) / m if m > 0 else np.nan
 
 
 @epoch_metric(label="CVSD", unit="%", family=Family.TIME_DOMAIN, decimals=2)
@@ -859,7 +859,7 @@ def cvsd(series) -> float:
     if ibi.size < 2 or d.size == 0:
         return np.nan
     m = float(np.mean(ibi))
-    return float(100.0 * np.std(d) / m) if m > 0 else np.nan
+    return 100.0 * sd(d, ddof_of(series)) / m if m > 0 else np.nan
 
 
 _TI_BIN_MS = 1000.0 / 128.0   # 7.8125 ms, the standard HRV histogram bin

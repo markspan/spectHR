@@ -98,6 +98,8 @@ _ENUM_CHOICES: dict[str, list[str]] = {
     # structure inside (-pi, pi]; unwrapped accumulates 2 pi jumps and
     # is mainly useful for reading off a constant delay.
     "TransferAnalysis.phase_view": ["wrapped", "unwrapped"],
+    # The SD divisor of the beat-series metrics: CARSPAN (N) or Task Force (N - 1).
+    "Statistics.sd_divisor": ["N", "N-1"],
     # Transfer-function input channel: respiration (RSA) or blood-pressure
     # systolic / diastolic (baroreflex sensitivity). The output is always
     # IBI/HR.
@@ -691,6 +693,7 @@ class ParametersEditorDialog(QDialog):
         "FrequencyAnalysis.log_band_power":    "Log Band Power (ln, CARSPAN acLn)",
         "CardioParameters.EcgPreprocessing.display_filtered": "Show Filtered ECG In Plot",
         "Export.vector_line_font_scale":       "Line/Font Scale (SVG, PDF, EPS)",
+        "Statistics.sd_divisor":               "SD Divisor (N: CARSPAN, N-1: Task Force)",
     }
 
     # Path whose value is the adaptive-bands dict. Rendered by

@@ -19,5 +19,9 @@
             "nfft":     1024,
             "window":   "hann"
         }
+    },
+
+    "Statistics": {
+        "sd_divisor": "N-1"
     }
 }

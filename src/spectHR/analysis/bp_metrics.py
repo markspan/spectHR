@@ -51,6 +51,7 @@ from typing import Optional
 import numpy as np
 
 from spectHR.analysis._beat_sampling import median_dt, nanmean, rpeak_sample_indices
+from spectHR.analysis._dispersion import ddof_of, sd
 from spectHR.analysis.registry import Channel, Family, epoch_metric
 
 # CARSPAN IsFlatLine constants (T_EventFile.pas).
@@ -321,15 +322,15 @@ def bp_map(ctx) -> float:
 def _bp_std(ctx, key: str) -> float:
     """SD of the per-beat BP parameter over the epoch (NaN with < 2 valid beats).
 
-    Population SD (``ddof=0``), matching CARSPAN and the HRV SDs in
-    :mod:`spectHR.analysis.ecg_metrics` (see that module's "Conventions").
+    The divisor follows ``Statistics.sd_divisor``, as the HRV SDs in
+    :mod:`spectHR.analysis.ecg_metrics` do (see that module's "Conventions").
     """
     beats = getattr(ctx, "bp_beats", None)
     if not beats:
         return float("nan")
     a = np.asarray(beats[key], dtype=float)
     a = a[np.isfinite(a)]
-    return float(np.std(a)) if a.size >= 2 else float("nan")
+    return sd(a, ddof_of(ctx)) if a.size >= 2 else float("nan")
 
 
 @epoch_metric(

@@ -57,6 +57,7 @@ from typing import Optional
 import numpy as np
 
 from spectHR.analysis._beat_sampling import nanmean, rpeak_sample_indices
+from spectHR.analysis._dispersion import ddof_of, sd
 from spectHR.analysis.registry import Channel, Family, epoch_metric
 from spectHR.signal.respiration import mean_breath_frequency_hz
 
@@ -132,7 +133,8 @@ def rrv(ctx) -> float:
 
     Cycle durations mirror :func:`resp_freq` (each phase paired with its
     successor, ``ends[1:] - starts[:-1]``).  NaN with fewer than two cycles.
-    Population SD (``ddof=0``), as in :mod:`spectHR.analysis.ecg_metrics`.
+    The divisor follows ``Statistics.sd_divisor``, as in
+    :mod:`spectHR.analysis.ecg_metrics`.
     """
     phases = getattr(ctx, "rsp_phases", None)
     if phases is None:
@@ -146,7 +148,7 @@ def rrv(ctx) -> float:
         return float("nan")
     periods = ends[1:] - starts[:-1]
     periods = periods[periods > 0]
-    return float(np.std(periods)) if periods.size >= 2 else float("nan")
+    return sd(periods, ddof_of(ctx)) if periods.size >= 2 else float("nan")
 
 
 @epoch_metric(

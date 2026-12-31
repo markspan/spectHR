@@ -10,5 +10,9 @@
             "LF":        {"low": 0.07, "high": 0.14, "color": "darkgreen"              },
             "HF":        {"low": 0.15, "high": 0.40, "color": "red"                    }
         }
+    },
+
+    "Statistics": {
+        "sd_divisor": "N"
     }
 }

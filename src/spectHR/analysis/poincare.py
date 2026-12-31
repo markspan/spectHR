@@ -28,7 +28,8 @@ SD1 (short-term, perpendicular to the identity line) and SD2 (long-term, along
 it) as in [Brennan et al. (2001)](#ref-brennan2001).  At lag 1 they are the
 Results table's values exactly (SD2 via Brennan's identity, see
 :func:`sd2_ms`); at larger lags they are the dispersions of the lagged cloud.
-All standard deviations use the population estimator (ddof = 0), CARSPAN
+All standard deviations divide by N - ddof (the ``Statistics.sd_divisor``
+setting, :mod:`spectHR.analysis._dispersion`; *N* by default), CARSPAN
 parity, see the conventions in :mod:`spectHR.analysis.ecg_metrics`.
 
 Heart-rate asymmetry
@@ -51,6 +52,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from spectHR.analysis._dispersion import ddof_of, sd, var
 from spectHR.analysis.ibi_helpers import ibi_ms_full_with_mask, successive_diffs_ms
 
 __all__ = [
@@ -90,24 +92,29 @@ _SQRT_HALF = np.sqrt(0.5)
 # ---------------------------------------------------------------------------
 
 
-def sd1_ms(series) -> float:
-    """Poincaré SD1 (ms): ``std(ΔIBI) / √2`` over adjacent valid intervals."""
-    d = successive_diffs_ms(series)
-    return float(np.std(d) * _SQRT_HALF) if d.size else np.nan
+def sd1_ms(series, ddof: int | None = None) -> float:
+    """Poincaré SD1 (ms): ``std(ΔIBI) / √2`` over adjacent valid intervals.
+
+    The divisor is ``N - ddof``; by default the ``Statistics.sd_divisor``
+    setting of an epoch context, *N* for a plain beat series.
+    """
+    return sd(successive_diffs_ms(series), ddof_of(series, ddof)) * _SQRT_HALF
 
 
-def sd2_ms(series) -> float:
+def sd2_ms(series, ddof: int | None = None) -> float:
     """Poincaré SD2 (ms) via Brennan's identity ``SD2² = 2·Var(IBI) − ½·Var(ΔIBI)``.
 
     Uses every valid interval for ``Var(IBI)`` (CARSPAN parity), which is why
-    it can differ slightly from the dispersion of the lag-1 cloud alone.
+    it can differ slightly from the dispersion of the lag-1 cloud alone.  The
+    divisor is as for :func:`sd1_ms`.
     """
     ibi_ms, valid = ibi_ms_full_with_mask(series)
     ibi_ms = ibi_ms[valid]
     d = successive_diffs_ms(series)
     if ibi_ms.size < 2 or not d.size:
         return np.nan
-    value = 2.0 * float(np.var(ibi_ms)) - 0.5 * float(np.var(d))
+    k = ddof_of(series, ddof)
+    value = 2.0 * var(ibi_ms, k) - 0.5 * var(d, k)
     return float(np.sqrt(value)) if value > 0.0 else np.nan
 
 
@@ -214,22 +221,24 @@ class PoincareGeometry:
 
 
 def poincare_geometry(events, cloud: PoincareCloud | None = None,
-                      lag: int = 1) -> PoincareGeometry | None:
+                      lag: int = 1, ddof: int | None = None) -> PoincareGeometry | None:
     """SD1/SD2 geometry of the lag-*lag* cloud, or ``None`` below two points.
 
     At lag 1, SD1/SD2 are the Results-table values (:func:`sd1_ms`,
     :func:`sd2_ms`); at larger lags they are the cloud's own dispersions
     perpendicular to and along the identity line.  Pass a precomputed
-    *cloud* to avoid building it twice.
+    *cloud* to avoid building it twice.  *ddof* sets the SD divisor
+    (:func:`sd1_ms`).
     """
     cloud = cloud if cloud is not None else poincare_cloud(events, lag)
     if cloud.n < 2:
         return None
     if cloud.lag == 1:
-        sd1, sd2 = sd1_ms(events), sd2_ms(events)
+        sd1, sd2 = sd1_ms(events, ddof), sd2_ms(events, ddof)
     else:
-        sd1 = float(np.std(cloud.y - cloud.x) * _SQRT_HALF)
-        sd2 = float(np.std(cloud.x + cloud.y) * _SQRT_HALF)
+        k = ddof_of(events, ddof)
+        sd1 = sd(cloud.y - cloud.x, k) * _SQRT_HALF
+        sd2 = sd(cloud.x + cloud.y, k) * _SQRT_HALF
     if not (np.isfinite(sd1) and np.isfinite(sd2)):
         return None
     return PoincareGeometry(

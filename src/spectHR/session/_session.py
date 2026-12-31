@@ -108,6 +108,9 @@ class AnalysisConfig:
     transfer_config:        TransferConfig | None = None
     prsa_window:            int   = 30
     log_band_power:         bool  = False
+    # Standard-deviation divisor N - sd_ddof: 0 (N, CARSPAN) or 1 (N - 1,
+    # Task Force); see spectHR.analysis._dispersion.
+    sd_ddof:                int   = 0
 
     @classmethod
     def from_workspace(cls, workspace: dict | None) -> AnalysisConfig:

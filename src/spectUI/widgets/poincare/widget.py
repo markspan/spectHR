@@ -55,6 +55,7 @@ from spectHR.analysis.poincare import (
     poincare_density,
     poincare_geometry,
 )
+from spectHR.config import WorkspaceView
 from spectUI.dock_protocol import SessionDock
 from spectUI.theme import PALETTE, epoch_colours
 from spectUI.theme.qt_style import PANEL_HEADER
@@ -188,6 +189,7 @@ class PoincareWidget(SessionDock, QWidget):
             return []
         lag, view = self._view.lag, self._view
         colours = epoch_colours(self._session.epochs)   # shared with every dock
+        ddof = WorkspaceView.of(self._config).sd_ddof    # as the Results table
         rows = []
         for name, ep in self._session.epochs.items():
             active = bool(getattr(ep, "active", True))
@@ -196,7 +198,8 @@ class PoincareWidget(SessionDock, QWidget):
             lag1 = cloud if lag == 1 else poincare_cloud(events, 1)
             density = poincare_density(cloud) if (active and view.show_density) else None
             layer = EpochLayer(name=name, colour=colours[name], cloud=cloud,
-                               geometry=poincare_geometry(events, cloud), density=density)
+                               geometry=poincare_geometry(events, cloud, ddof=ddof),
+                               density=density)
             rows.append((layer, active, heart_rate_asymmetry(lag1)))
         return rows
 

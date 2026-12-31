@@ -215,10 +215,14 @@ warrants a documentation sentence, not a code change.
   identical. A reader must not compare spectHR "LF power" numerically against
   Task-Force-based LF without reconfiguring the edges. (The README's bands table
   is correct; the caveat is about cross-study comparison.)
-- **Population vs sample SD (ddof).** SDNN/SDSD and the Poincaré measures use
-  the population estimator (`ddof=0`) for CARSPAN parity; Task Force, pyHRV and
-  Kubios use the sample SD (`ddof=1`). Negligible for long epochs, non-trivial
-  for short ones. Keep `ddof=0` for parity, but document the divergence.
+- **Population vs sample SD (ddof).** CARSPAN divides every SD by *N*; the
+  Task Force, pyHRV, Kubios and NeuroKit2 by *N* − 1. The divisor is now the
+  setting `Statistics.sd_divisor` (`spectHR/analysis/_dispersion.py`): *N* by
+  default and in the CARSPAN presets (parity), *N* − 1 in the Task Force
+  preset. It covers SDNN, SDSD, SD1/SD2, the SD of heart rate, CVNN/CVSD and
+  the BP and respiration-period SDs, and the Poincaré dock. The benchmark
+  confirmed it is the only time-domain difference from NeuroKit2 on identical
+  beats (SDNN bias −0.11 ms on 5-min Fantasia segments, none once aligned).
 - **LF/HF ratio.** Report it descriptively. The "sympatho-vagal balance"
   interpretation is not supported (Billman 2013); the README already handles
   this correctly in prose.

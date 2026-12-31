@@ -108,5 +108,9 @@
     },
     "Logging": {
         "level": "INFO"
+    },
+
+    "Statistics": {
+        "sd_divisor": "N"
     }
 }

@@ -47,6 +47,7 @@ __all__ = [
     "psd_method_from_workspace",
     "RSP_SOURCES",
     "rsp_source_from_workspace",
+    "SD_DIVISORS",
     "RSA_REJECTION_MODES",
     "rsa_rejection_from_workspace",
     "CardioParams",
@@ -165,6 +166,10 @@ def bp_calibration_from_workspace(
 #: ``RespirationAnalysis.rsp_source``.
 RSP_SOURCES = ("icg", "accelerometer")
 _DEFAULT_RSP_SOURCE = "icg"
+
+
+#: ``Statistics.sd_divisor`` → delta degrees of freedom of the beat-series SDs.
+SD_DIVISORS: Dict[str, int] = {"N": 0, "N-1": 1}
 
 
 def rsp_source_from_workspace(workspace: Dict[str, Any] | None) -> str:
@@ -566,6 +571,13 @@ class WorkspaceView:
     def __init__(self, workspace: Dict[str, Any] | None) -> None:
         self._ws: Dict[str, Any] = workspace or {}
 
+    @classmethod
+    def of(cls, settings: WorkspaceView | Dict[str, Any] | None) -> WorkspaceView:
+        """A view of *settings*, whichever form they arrive in: a view (the
+        interface's ``Parameters``) as it is, a raw workspace dict, or ``None``
+        for the defaults."""
+        return settings if isinstance(settings, WorkspaceView) else cls(settings)
+
     # ---- frequency analysis -----------------------------------------
 
     @cached_property
@@ -718,7 +730,18 @@ class WorkspaceView:
             transfer_config=self.transfer_config,
             prsa_window=self.prsa_window,
             log_band_power=self.log_band_power,
+            sd_ddof=self.sd_ddof,
         )
+
+    @property
+    def sd_ddof(self) -> int:
+        """Delta degrees of freedom of every beat-series SD, from
+        ``Statistics.sd_divisor``: ``"N"`` → 0 (CARSPAN, the default),
+        ``"N-1"`` → 1 (Task Force; Kubios, NeuroKit2).  An unrecognised value
+        keeps the default."""
+        st = self._ws.get("Statistics", {}) or {}
+        divisor = str(st.get("sd_divisor", "N")).replace(" ", "").replace("−", "-").upper()
+        return SD_DIVISORS.get(divisor, 0)
 
     # ---- logging ----------------------------------------------------
 
