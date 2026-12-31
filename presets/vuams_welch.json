@@ -21,5 +21,9 @@
         },
 
         "detrend_lambda": 500.0
+    },
+
+    "Statistics": {
+        "sd_divisor": "N-1"
     }
 }

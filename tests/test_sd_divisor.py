@@ -39,7 +39,8 @@ def test_the_setting_maps_to_ddof(value, ddof):
 
 
 def test_the_presets_choose_their_conventions():
-    assert WorkspaceView(json.loads((PRESETS / "taskforce.json").read_text("utf-8"))).sd_ddof == 1
+    for name in ("taskforce.json", "vuams_welch.json"):
+        assert WorkspaceView(json.loads((PRESETS / name).read_text("utf-8"))).sd_ddof == 1
     for name in ("carspan.json", "carspan_manual.json"):
         assert WorkspaceView(json.loads((PRESETS / name).read_text("utf-8"))).sd_ddof == 0
 

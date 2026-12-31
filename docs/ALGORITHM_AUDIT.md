@@ -218,8 +218,8 @@ warrants a documentation sentence, not a code change.
 - **Population vs sample SD (ddof).** CARSPAN divides every SD by *N*; the
   Task Force, pyHRV, Kubios and NeuroKit2 by *N* − 1. The divisor is now the
   setting `Statistics.sd_divisor` (`spectHR/analysis/_dispersion.py`): *N* by
-  default and in the CARSPAN presets (parity), *N* − 1 in the Task Force
-  preset. It covers SDNN, SDSD, SD1/SD2, the SD of heart rate, CVNN/CVSD and
+  default and in the CARSPAN presets (parity), *N* − 1 in the Task Force and
+  VU-DAMS presets. It covers SDNN, SDSD, SD1/SD2, the SD of heart rate, CVNN/CVSD and
   the BP and respiration-period SDs, and the Poincaré dock. The benchmark
   confirmed it is the only time-domain difference from NeuroKit2 on identical
   beats (SDNN bias −0.11 ms on 5-min Fantasia segments, none once aligned).

@@ -182,7 +182,7 @@ The CARSPAN bands are sometimes written with the names **low / middle (mid) / hi
 |---|---|---|
 | `presets/carspan.json` | CARSPAN / Groningen defaults | VLF 0.02–0.06, LF 0.07–0.14, HF 0.15–0.40 Hz; CARSPAN spectral method; SDs divided by *N* |
 | `presets/taskforce.json` | Task Force (1996) | TP 0.0033–0.40, VLF 0.0033–0.04, LF 0.04–0.15, HF 0.15–0.40 Hz; Welch with Hann window; SDs divided by *N* − 1 |
-| `presets/vuams_welch.json` | VU-DAMS 5.0 | TP/LF/HF bands, Welch with quadratic window and Tarvainen detrending to match VU-DAMS output |
+| `presets/vuams_welch.json` | VU-DAMS 5.0 | TP/LF/HF bands, Welch with quadratic window and Tarvainen detrending to match VU-DAMS output; SDs divided by *N* − 1 |
 
 **VU-DAMS preset detail.** If you are comparing spectHR output against VU-DAMS 5.0 (VU Ambulatory Monitoring System software), load `presets/vuams_welch.json`. It sets bands and Welch parameters to match what VU-DAMS computes by default:
 
@@ -459,7 +459,7 @@ The **Results tab** shows every metric for every active epoch. By default the me
 
 The metrics are:
 
-- **Standard deviations** (SDNN, SDSD, SD1, SD2, `sd_hr`, `cvnn`, `cvsd`, `sbp_sd`, `dbp_sd`, `rrv`) divide by *N* by default, as CARSPAN does, or by *N* − 1, as the Task Force definition, Kubios and NeuroKit2 do: the setting **Statistics → SD divisor**, set by the presets above. The two differ by the factor $\sqrt{N/(N-1)}$: 0.2 % for a 5-min epoch of 300 beats, 1.4 % for 30 s. Choose *N* − 1 when comparing with values from those tools.
+- **Standard deviations** (SDNN, SDSD, SD1, SD2, `sd_hr`, `cvnn`, `cvsd`, `sbp_sd`, `dbp_sd`, `rrv`) divide by *N* by default, as CARSPAN does, or by *N* − 1, as the Task Force definition, VU-DAMS, Kubios and NeuroKit2 do: the setting **Statistics → SD divisor**, set by the presets above. The two differ by the factor $\sqrt{N/(N-1)}$: 0.2 % for a 5-min epoch of 300 beats, 1.4 % for 30 s. Choose *N* − 1 when comparing with values from those tools.
 - **Time-domain:** count, mean, median, min, max, RMSSD, SDNN, SDSD, plus `nn50` / `pnn50` and `nn20` / `pnn20` (successive differences over 50 / 20 ms), mean and SD of heart rate (`mean_hr`, `sd_hr`, bpm), the coefficients of variation `cvnn` / `cvsd`, and the geometric `hrv_ti` (triangular index) and `tinn` (triangular interpolation, ms).
 - **Poincaré:** SD1, SD2, SD2/SD1, ellipse area, the Toichi cardiac sympathetic / vagal indices `csi`, `cvi`, `modified_csi` ([Toichi et al., 1997](#ref-toichi1997)), and the heart-rate-asymmetry indices `hra_gi`, `hra_pi`, `hra_c1d`, `hra_c2d`, see [Heart-rate asymmetry](#heart-rate-asymmetry).
 - **Non-linear / stationarity:** DFA short-term and long-term scaling exponents (`dfa_a1`, `dfa_a2`) and the reverse-arrangements stationarity z-score (`stationarity_z`), see [Non-linear and stationarity metrics](#non-linear-and-stationarity-metrics) below.

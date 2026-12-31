@@ -7,8 +7,8 @@ CARSPAN divides by the count *N* (``T_EventFile.pas`` ``GetSampMeanAndStdDev``,
 definition, and with it Kubios, pyHRV and NeuroKit2, by *N* − 1.  The choice
 is the workspace setting ``Statistics.sd_divisor`` (:attr:`AnalysisConfig.sd_ddof`
 in the metrics): ``"N"`` in the default and CARSPAN presets, ``"N-1"`` in the
-Task Force preset.  The two differ by the factor √(N / (N − 1)): 0.2 % for a
-5-min epoch of 300 beats, 1.4 % for 30 s of 35.
+Task Force and VU-DAMS presets.  The two differ by the factor √(N / (N − 1)):
+0.2 % for a 5-min epoch of 300 beats, 1.4 % for 30 s of 35.
 
 It applies to SDNN, SDSD, SD1, SD2, the SD of heart rate, CVNN, CVSD and the
 blood-pressure and respiration-period SDs, so they stay mutually consistent
