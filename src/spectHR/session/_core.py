@@ -157,14 +157,50 @@ class Events:
 
     The ``ibi`` property (inter-event intervals) is cached on first
     access so multiple metric functions pay the O(n) cost at most once.
+
+    The researcher's edits are kept with the beats: ``edits`` says per beat
+    whether it was ``"added"`` or ``"moved"`` (``""`` as detected or loaded),
+    and ``deleted`` holds the times of the beats removed.  Both are ``None``
+    for a series nobody edited (detected, loaded, or saved before edits were
+    recorded), so they cost nothing there.  The edit methods
+    (:meth:`added`, :meth:`moved`, :meth:`removed`) keep them up to date,
+    and windowing, relabelling and reclassification carry them along.
     """
 
-    times:  np.ndarray   # float64, sorted ascending
-    labels: np.ndarray   # object dtype (str labels)
+    times:   np.ndarray                # float64, sorted ascending
+    labels:  np.ndarray                # object dtype (str labels)
+    edits:   np.ndarray | None = None  # per beat: "", "added" or "moved"
+    deleted: np.ndarray | None = None  # times of the beats deleted, sorted
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "times",  _ro(self.times))
         object.__setattr__(self, "labels", _ro_obj(self.labels))
+        if self.edits is not None:
+            edits = _ro_obj(self.edits)
+            if edits.shape != self.times.shape:
+                raise ValueError("edits must have one entry per event")
+            object.__setattr__(self, "edits", edits if (edits != "").any() else None)
+        if self.deleted is not None:
+            deleted = _ro(np.sort(np.asarray(self.deleted, dtype=np.float64)))
+            object.__setattr__(self, "deleted", deleted if deleted.size else None)
+
+    # --- the researcher's edits ---
+
+    def _edit_marks(self) -> np.ndarray:
+        """``edits`` as a writable array, blank where nothing was edited."""
+        if self.edits is None:
+            return np.full(self.times.shape, "", dtype=object)
+        return np.array(self.edits, dtype=object)
+
+    def _deleted_times(self) -> np.ndarray:
+        return np.empty(0) if self.deleted is None else np.asarray(self.deleted)
+
+    def edit_counts(self) -> dict[str, int]:
+        """How many beats were ``added``, ``moved`` and ``deleted``."""
+        marks = self._edit_marks()
+        return {"added": int(np.sum(marks == "added")),
+                "moved": int(np.sum(marks == "moved")),
+                "deleted": int(self._deleted_times().size)}
 
     # --- derived (cached) ---
 
@@ -214,60 +250,86 @@ class Events:
         """Return a zero-copy view restricted to ``[start, end]`` (O(log n))."""
         i = int(np.searchsorted(self.times, start, side="left"))
         j = int(np.searchsorted(self.times, end,   side="right"))
-        return Events(self.times[i:j], self.labels[i:j])
+        deleted = self._deleted_times()
+        deleted = deleted[(deleted >= start) & (deleted <= end)]
+        return Events(self.times[i:j], self.labels[i:j],
+                      None if self.edits is None else self.edits[i:j], deleted)
 
     def of(self, label: str) -> Events:
-        """Subset to events whose label equals *label*."""
+        """Subset to events whose label equals *label* (deleted beats have none)."""
         mask = self.labels == label
-        return Events(self.times[mask], self.labels[mask])
+        return Events(self.times[mask], self.labels[mask],
+                      None if self.edits is None else self.edits[mask])
 
     # --- functional updates ---
 
     def with_labels(self, labels: np.ndarray) -> Events:
-        """New ``Events`` with the same times but replaced labels."""
-        return Events(self.times, labels)
+        """New ``Events`` with the same times (and edits) but replaced labels."""
+        return Events(self.times, labels, self.edits, self.deleted)
 
     def replace_window(self, start: float, end: float, other: Events) -> Events:
-        """Replace all events in ``[start, end]`` with *other* (functional)."""
+        """Replace all events in ``[start, end]`` with *other* (functional).
+
+        The edits inside the window are replaced by *other*'s: re-detecting
+        an epoch discards the corrections made there.
+        """
         i = int(np.searchsorted(self.times, start, side="left"))
         j = int(np.searchsorted(self.times, end,   side="right"))
         times  = np.concatenate([self.times[:i],  other.times,  self.times[j:]])
         labels = np.concatenate([self.labels[:i], other.labels, self.labels[j:]])
-        return Events(times, labels)
+        mine, theirs = self._edit_marks(), other._edit_marks()
+        edits = np.concatenate([mine[:i], theirs, mine[j:]])
+        kept = self._deleted_times()
+        kept = kept[(kept < start) | (kept > end)]
+        return Events(times, labels, edits, np.concatenate([kept, other._deleted_times()]))
 
     # --- single-beat editing (functional; used by interactive R-peak editors) ---
 
     def added(self, t: float, label: str = "N") -> Events:
-        """Return a new ``Events`` with one beat inserted at *t* (kept sorted)."""
+        """Return a new ``Events`` with one beat inserted at *t* (kept sorted),
+        recorded as ``"added"``."""
         idx = int(np.searchsorted(self.times, t))
         return Events(
             np.insert(self.times, idx, float(t)),
             np.insert(self.labels, idx, label),
+            np.insert(self._edit_marks(), idx, "added"),
+            self.deleted,
         )
 
     def moved(self, old_t: float, new_t: float) -> Events:
         """Return a new ``Events`` with the beat nearest *old_t* moved to *new_t*.
 
         The series is re-sorted so times stay ascending; the moved beat keeps
-        its label.  Returns ``self`` unchanged when there are no beats.
+        its label and is recorded as ``"moved"`` (a beat the researcher added
+        stays ``"added"``).  Returns ``self`` unchanged when there are no beats.
         """
         if self.times.size == 0:
             return self
         times = self.times.copy()
         idx = int(np.argmin(np.abs(times - old_t)))
         times[idx] = float(new_t)
+        marks = self._edit_marks()
+        if marks[idx] != "added":
+            marks[idx] = "moved"
         order = np.argsort(times, kind="stable")
-        return Events(times[order], self.labels[order])
+        return Events(times[order], self.labels[order], marks[order], self.deleted)
 
     def removed(self, t: float) -> Events:
         """Return a new ``Events`` with the beat nearest *t* removed.
 
-        Returns ``self`` unchanged when there are no beats.
+        The removal is recorded in ``deleted``, unless the beat was one the
+        researcher had added (then the two edits cancel).  Returns ``self``
+        unchanged when there are no beats.
         """
         if self.times.size == 0:
             return self
         idx = int(np.argmin(np.abs(self.times - t)))
-        return Events(np.delete(self.times, idx), np.delete(self.labels, idx))
+        marks = self._edit_marks()
+        deleted = self._deleted_times()
+        if marks[idx] != "added":
+            deleted = np.append(deleted, self.times[idx])
+        return Events(np.delete(self.times, idx), np.delete(self.labels, idx),
+                      np.delete(marks, idx), deleted)
 
     def reclassified(self, **classify_kwargs) -> Events:
         """Return a new ``Events`` with labels recomputed by ``classify_ibi``.
@@ -279,7 +341,7 @@ class Events:
         from spectHR.signal.ibi_classification import classify_ibi
         labels = np.array(self.labels, dtype=object)        # writable copy
         classify_ibi(np.array(self.ibi, dtype=float), labels, **classify_kwargs)
-        return Events(self.times, labels)
+        return Events(self.times, labels, self.edits, self.deleted)
 
     # --- abnormal-beat queries (for "jump to next/previous artefact") ---
 

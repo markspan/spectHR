@@ -63,6 +63,7 @@ Roon, Task Force 1996, …).
 | **Respiration** (+ RSA) | [`respiration_metrics.py`](respiration_metrics.py) | `resp_freq` `resp_rate_bpm` `rrv` `hf_resp_in_band` `resp_mvo` `resp_svo` `rsa` `rsa0` |
 | **ICG** (`dZ/dt`, sympathetic) | [`icg_metrics.py`](icg_metrics.py) | `pep` `pep_b_ms` `pep_c_ms` `pep_q_ms` `pep_n_beats` `heather_index` |
 | **input → HR coupling** (BP or resp) | [`transfer_metrics.py`](transfer_metrics.py) | `transfer_band_metrics` group (`{band}_tf_modulus`, `{band}_tf_coherence`, `{band}_tf_phase_w`) |
+| **The review** (edits, labels) | [`review_metrics.py`](review_metrics.py) | `beats_added` `beats_moved` `beats_deleted` `beats_edited` `intervals_n` `intervals_s` `intervals_l` `intervals_sl` `intervals_sns` `intervals_t` `intervals_tl` |
 
 ---
 
@@ -266,6 +267,46 @@ Group metric, one column per band: `{band}_pct`.
 
 Source: [`ecg_metrics.py`](ecg_metrics.py) (`band_rel`)
 
+### beats_added
+
+**Beats added** · Beat review
+
+R-peaks the researcher inserted in the epoch.
+
+Call chain: `beats_added` -> `_edits` -> `_beats`
+
+Algorithm: [`review_metrics.py`](review_metrics.py) (`_beats`)
+
+### beats_deleted
+
+**Beats deleted** · Beat review
+
+R-peaks the researcher removed from the epoch.
+
+Call chain: `beats_deleted` -> `_edits` -> `_beats`
+
+Algorithm: [`review_metrics.py`](review_metrics.py) (`_beats`)
+
+### beats_edited
+
+**Beats edited** · Beat review
+
+All corrections in the epoch: added + moved + deleted.
+
+Call chain: `beats_edited` -> `_beats`
+
+Algorithm: [`review_metrics.py`](review_metrics.py) (`_beats`)
+
+### beats_moved
+
+**Beats moved** · Beat review
+
+Detected R-peaks the researcher moved in the epoch.
+
+Call chain: `beats_moved` -> `_edits` -> `_beats`
+
+Algorithm: [`review_metrics.py`](review_metrics.py) (`_beats`)
+
 ### bp_dbp
 
 **Diastolic BP** (mmHg) · Blood pressure · Needs blood pressure.
@@ -467,6 +508,76 @@ Algorithm: [`poincare.py`](poincare.py) (`heart_rate_asymmetry`)
 HRV triangular index: total IBIs / height of the modal histogram bin (1/128 s bins).
 
 Source: [`ecg_metrics.py`](ecg_metrics.py) (`hrv_ti`)
+
+### intervals_l
+
+**Long intervals (L)** · Beat review
+
+Intervals above the rolling upper threshold (L).
+
+Call chain: `intervals_l` -> `_intervals` -> `_beats`
+
+Algorithm: [`review_metrics.py`](review_metrics.py) (`_beats`)
+
+### intervals_n
+
+**Normal intervals (N)** · Beat review
+
+Intervals the classifier labelled N (normal).
+
+Call chain: `intervals_n` -> `_intervals` -> `_beats`
+
+Algorithm: [`review_metrics.py`](review_metrics.py) (`_beats`)
+
+### intervals_s
+
+**Short intervals (S)** · Beat review
+
+Intervals below the rolling lower threshold (S).
+
+Call chain: `intervals_s` -> `_intervals` -> `_beats`
+
+Algorithm: [`review_metrics.py`](review_metrics.py) (`_beats`)
+
+### intervals_sl
+
+**Short-long pairs (SL)** · Beat review
+
+Short-then-long patterns, the likely ectopic beats (SL).
+
+Call chain: `intervals_sl` -> `_intervals` -> `_beats`
+
+Algorithm: [`review_metrics.py`](review_metrics.py) (`_beats`)
+
+### intervals_sns
+
+**Short-normal-short (SNS)** · Beat review
+
+Short-normal-short patterns, the likely compensatory pauses (SNS).
+
+Call chain: `intervals_sns` -> `_intervals` -> `_beats`
+
+Algorithm: [`review_metrics.py`](review_metrics.py) (`_beats`)
+
+### intervals_t
+
+**Degenerate intervals (T)** · Beat review
+
+Degenerate intervals, zero, negative or undefined (T); excluded from metrics.
+
+Call chain: `intervals_t` -> `_intervals` -> `_beats`
+
+Algorithm: [`review_metrics.py`](review_metrics.py) (`_beats`)
+
+### intervals_tl
+
+**Too-long intervals (TL)** · Beat review
+
+Intervals over the maximum (TL, 2.5 s by default); excluded from metrics.
+
+Call chain: `intervals_tl` -> `_intervals` -> `_beats`
+
+Algorithm: [`review_metrics.py`](review_metrics.py) (`_beats`)
 
 ### lf_hf_ratio
 

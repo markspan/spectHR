@@ -99,6 +99,7 @@ class Family(StrEnum):
     ICG = "Cardiac timing (ICG)"
     TRANSFER = "Transfer function"
     ECG_WAVEFORM = "ECG waveform"
+    REVIEW = "Beat review"
     OTHER = "Other"
 
 

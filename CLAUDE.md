@@ -72,7 +72,10 @@ normalisation, downsampling for rendering) but never signal processing.
 
 - `Samples`, a regularly/irregularly sampled signal (frozen, read-only arrays).
 - `Events`, a point process with per-point labels (R-peaks live here as
-  `events["hrv"]`; R-peak *edits* are functional methods on `Events`).
+  `events["hrv"]`; R-peak *edits* are functional methods on `Events`, which
+  also record them: `edits` marks each beat `"added"`/`"moved"`, `deleted`
+  keeps the removed times, both `None` when unedited; the Beat review
+  metrics count them).
 - `Intervals`, labelled spans (breath phases live here as `intervals["breath"]`
   with `"INH"`/`"EXH"` labels).
 - `Epoch(label, start, end, active)`, analysis windows.
