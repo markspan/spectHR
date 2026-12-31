@@ -221,8 +221,10 @@ and missing ECG per epoch, and gives a good/check/poor status with reasons
 Results-table metrics. **Grand averages** (per study): `StudyController.report`
 runs `run_study` off-thread without exporting; each `RecordingResult` carries
 its `quality`. `spectUI/reports/` lays both out: builders return a
-`ReportDocument` (themed HTML + PNG figures + CSV tables), `ReportWindow`
-shows it non-modally and saves HTML (figures embedded), PDF or CSV. Figures
+`ReportDocument` (themed HTML per `Layout`, the Results table's enum, + PNG
+figures + CSV tables; epoch tables go through `document.epoch_table`, which
+turns them), `ReportWindow` shows it non-modally with a *Layout* box and saves
+HTML (figures embedded), PDF or CSV. Figures
 come from `study_plots`' `*_figure(s)` builders, so the PDFs and the report
 draw the same plots.
 

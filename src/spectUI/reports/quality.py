@@ -13,58 +13,73 @@ import matplotlib
 import numpy as np
 from matplotlib.figure import Figure
 
-from spectHR.quality import LABELS, QualityReport
+from spectHR.quality import LABELS, QualityReport, quality_rows
 from spectHR.quality import report as rules
 from spectHR.session import Session
-from spectUI.reports.document import ReportDocument, chip, esc, fmt, png, table
+from spectUI.reports.document import (
+    Layout,
+    ReportDocument,
+    chip,
+    epoch_table,
+    esc,
+    fmt,
+    png,
+    table,
+)
 from spectUI.theme import PALETTE, SIGNALS
 from spectUI.theme.mpl_style import matplotlib_rc
 
 __all__ = ["quality_document"]
 
 _FLAG_LABELS = ("S", "L", "SL", "SNS", "T", "TL")
+#: Figure width (in): the page shows figures 900 px wide, rendered at 150 dpi,
+#: so text keeps about three quarters of its point size.
+_WIDTH = 8.0
 
 
-def quality_document(report: QualityReport, session: Session) -> ReportDocument:
-    """The report for *session*, from its :class:`QualityReport`."""
+def quality_document(report: QualityReport, session: Session,
+                     layout: Layout = Layout.METRICS_AS_ROWS) -> ReportDocument:
+    """The report for *session*, from its :class:`QualityReport`, in both
+    layouts (*layout* shown first)."""
     with matplotlib.rc_context(matplotlib_rc()):
         figures = {"tachogram.png": png(_tachogram(report, session)),
                    "flagged.png": png(_flagged_shares(report))}
-    whole = report.whole
-    body = [
+    rows = quality_rows(report)
+    return ReportDocument(
+        title=f"Data quality: {report.recording}",
+        bodies={mode: _body(report, mode) for mode in Layout},
+        layout=layout,
+        figures=figures,
+        tables={"epochs": (list(rows[0]), rows)},
+        stem=f"{report.recording}_quality",
+    )
+
+
+def _body(report: QualityReport, layout: Layout) -> str:
+    notes = "".join(f'<p class="note">&nbsp;{esc(n)}</p>' for n in report.notes)
+    return "\n".join([
         f"<h1>Data quality: {esc(report.recording)}</h1>",
         f'<p class="muted">spectHR {esc(report.version)} · {esc(report.created)} · '
         f"{fmt(report.duration_s / 60.0, 1)} min · beats {esc(report.beats_source)}</p>",
         f"<p>Overall: {chip(report.status)} &nbsp; the worst status of the active epochs.</p>",
-        _summary(whole),
+        _summary(report.whole),
+        notes,
         "<h2>Epochs</h2>",
-        _epochs_table(report),
+        _epochs_table(report, layout),
         '<p><img src="flagged.png" width="900"></p>',
         "<h2>The interval series</h2>",
         '<p class="caption">Every interval, coloured by its classification label; corrected '
         "beats marked; active epochs shaded.</p>",
         '<p><img src="tachogram.png" width="900"></p>',
         "<h2>Intervals per label</h2>",
-        _labels_table(report),
+        _labels_table(report, layout),
         "<h2>Channels</h2>",
         _channels_table(report),
         "<h2>Settings</h2>",
         table(["Setting", "Value"], [[esc(k), esc(v)] for k, v in report.settings.items()]),
         "<h2>How to read the status</h2>",
         _rules(),
-    ]
-    if report.notes:
-        body.insert(5, "".join(f'<p class="note">&nbsp;{esc(n)}</p>' for n in report.notes))
-    from spectHR.quality import quality_rows
-
-    rows = quality_rows(report)
-    return ReportDocument(
-        title=f"Data quality: {report.recording}",
-        body="\n".join(body),
-        figures=figures,
-        tables={"epochs": (list(rows[0]), rows)},
-        stem=f"{report.recording}_quality",
-    )
+    ])
 
 
 def _summary(whole) -> str:
@@ -82,32 +97,31 @@ def _summary(whole) -> str:
         numeric=(0, 1, 2, 3, 4), caption="The whole recording")
 
 
-def _epochs_table(report: QualityReport) -> str:
-    rows = []
-    for q in report.epochs:
-        rows.append([
-            f"<b>{esc(q.label)}</b>",
-            f"{q.start:.0f}–{q.end:.0f}",
-            fmt(q.beats, 0),
-            fmt(q.flagged_share, 1, percent=True),
-            f"{q.added} / {q.moved} / {q.deleted}",
-            f"{fmt(q.longest_interval_s, 2)} s",
-            fmt(q.ecg_missing_share, 1, percent=True),
-            chip(q.status),
-            esc("; ".join(q.reasons)) or '<span class="muted">–</span>',
-        ])
-    return table(["Epoch", "Span (s)", "Beats", "Flagged", "Edits +/~/−", "Longest",
-                  "ECG gaps", "Status", "Why"], rows, numeric=(1, 2, 3, 4, 5, 6),
-                 caption="Flagged: intervals flagged or excluded. Edits: beats added / "
-                         "moved / deleted. Longest: the longest interval.")
+def _epochs_table(report: QualityReport, layout: Layout) -> str:
+    cells = [[
+        f"{q.start:.0f}–{q.end:.0f}",
+        fmt(q.beats, 0),
+        fmt(q.flagged_share, 1, percent=True),
+        f"{q.added} / {q.moved} / {q.deleted}",
+        f"{fmt(q.longest_interval_s, 2)} s",
+        fmt(q.ecg_missing_share, 1, percent=True),
+        chip(q.status),
+        esc("; ".join(q.reasons)) or '<span class="muted">–</span>',
+    ] for q in report.epochs]
+    return epoch_table(
+        [q.label for q in report.epochs],
+        ["Span (s)", "Beats", "Flagged", "Edits +/~/−", "Longest", "ECG gaps", "Status", "Why"],
+        cells, layout, numeric=range(7),          # the status chips align with numbers
+        caption="Flagged: intervals flagged or excluded. Edits: beats added / moved / "
+                "deleted. Longest: the longest interval.")
 
 
-def _labels_table(report: QualityReport) -> str:
-    header = ["Epoch", *LABELS, "Valid"]
-    rows = [[f"<b>{esc(q.label)}</b>", *(fmt(q.labels[k], 0) for k in LABELS), fmt(q.valid, 0)]
-            for q in (report.whole, *report.epochs)]
+def _labels_table(report: QualityReport, layout: Layout) -> str:
+    epochs = (report.whole, *report.epochs)
+    cells = [[*(fmt(q.labels[k], 0) for k in LABELS), fmt(q.valid, 0)] for q in epochs]
     legend = " · ".join(f"<b>{esc(k)}</b> {esc(v)}" for k, v in LABELS.items())
-    return (table(header, rows, numeric=tuple(range(1, len(header))))
+    return (epoch_table([q.label for q in epochs], [*LABELS, "Valid"], cells, layout,
+                        numeric=range(len(LABELS) + 1), max_field_columns=None)
             + f'<p class="caption">{legend}. Valid = N + S + L + SL + SNS, the intervals '
             "every metric uses; T and TL are excluded from all of them.</p>")
 
@@ -141,7 +155,7 @@ def _rules() -> str:
 # --- figures -----------------------------------------------------------------------
 
 def _tachogram(report: QualityReport, session: Session) -> Figure:
-    fig = Figure(figsize=(12.0, 3.4), layout="constrained")
+    fig = Figure(figsize=(_WIDTH, 3.0), layout="constrained")
     ax = fig.subplots()
     beats = session.hrv
     if beats is not None and beats.times.size > 1:
@@ -180,13 +194,13 @@ def _tachogram(report: QualityReport, session: Session) -> Figure:
                     va="top", fontsize="x-small", color=PALETTE.primary_dark)
     ax.set_xlabel("Time (s)")
     ax.set_ylabel("Interval (ms)")
-    ax.legend(loc="upper right", fontsize="x-small", ncols=5, frameon=True, markerscale=1.2)
+    ax.legend(loc="upper right", fontsize="small", ncols=4, frameon=True, markerscale=1.2)
     return fig
 
 
 def _flagged_shares(report: QualityReport) -> Figure:
     epochs = list(report.epochs) or [report.whole]
-    fig = Figure(figsize=(12.0, min(1.0 + 0.2 * len(epochs), 7.5)), layout="constrained")
+    fig = Figure(figsize=(_WIDTH, min(1.1 + 0.22 * len(epochs), 7.0)), layout="constrained")
     ax = fig.subplots()
     y = np.arange(len(epochs))
     left = np.zeros(len(epochs))
@@ -208,5 +222,5 @@ def _flagged_shares(report: QualityReport) -> Figure:
     ax.set_xlim(0.0, max(25.0, float(left.max()) * 1.1 if left.size else 25.0))
     ax.set_xlabel("Intervals flagged or excluded (%)")
     if ax.get_legend_handles_labels()[0]:
-        ax.legend(loc="lower right", fontsize="x-small", ncols=6, frameon=True)
+        ax.legend(loc="lower right", fontsize="small", ncols=6, frameon=True)
     return fig

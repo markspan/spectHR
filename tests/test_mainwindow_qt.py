@@ -80,6 +80,27 @@ text = report.browser.toPlainText()
 assert text.startswith("Data quality: s") and "Intervals per label" in text, text[:200]
 assert set(report.report.figures) == {"tachogram.png", "flagged.png"}
 
+# The report turns its epoch tables as the Results table does, and the
+# exports follow the layout shown.
+from spectUI.reports.document import Layout, epoch_table
+assert report.layout_box is not None
+assert report.report.layout is Layout.METRICS_AS_ROWS
+across = report.browser.toHtml()
+report.layout_box.setCurrentText(Layout.EPOCHS_AS_ROWS.value)
+assert report.report.layout is Layout.EPOCHS_AS_ROWS
+assert report.browser.toHtml() != across
+assert report.report.body == report.report.bodies[Layout.EPOCHS_AS_ROWS]
+
+down = epoch_table(["a", "b"], ["x", "y", "z"], [["1", "2", "3"], ["4", "5", "6"]],
+                   Layout.EPOCHS_AS_ROWS)
+assert down.count("<tr") == 3 and ">Epoch</th>" in down       # a header and two epochs
+wide = epoch_table(["a", "b"], ["x", "y", "z"], [["1", "2", "3"], ["4", "5", "6"]],
+                   Layout.METRICS_AS_ROWS)
+assert wide.count("<tr") == 4 and "<b>y</b>" in wide           # a header and three fields
+split = epoch_table([f"e{i}" for i in range(8)], ["x"], [["1"]] * 8,
+                    Layout.METRICS_AS_ROWS, max_epoch_columns=6)
+assert split.count("<table") == 2                              # 6 epochs, then 2
+
 print("MAINWINDOW_OK")
 """
 

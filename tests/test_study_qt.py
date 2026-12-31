@@ -110,6 +110,9 @@ from spectUI.reports.window import ReportWindow, write_pdf
 document = grand_average_document(report_run[0][1], json.loads(preset.read_text("utf-8")))
 assert "spectra.png" in document.figures and "metrics-1.png" in document.figures
 assert "RMSSD" in document.body and "Data quality" in document.body
+from spectUI.reports.document import Layout
+assert set(document.layouts) == set(Layout)
+assert "RMSSD" in document.bodies[Layout.EPOCHS_AS_ROWS]
 window = ReportWindow(document, tmp)
 window.show()
 assert window.browser.toPlainText().startswith("Grand averages")

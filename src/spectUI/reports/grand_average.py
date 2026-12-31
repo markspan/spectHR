@@ -17,11 +17,20 @@ import matplotlib
 from spectHR.analysis.metric_info import metric_info
 from spectHR.config import WorkspaceView
 from spectHR.study import StudyResults, grand_average_spectra, grand_averages
-from spectUI.reports.document import ReportDocument, chip, esc, fmt, png, table
+from spectUI.reports.document import (
+    Layout,
+    ReportDocument,
+    chip,
+    epoch_table,
+    esc,
+    fmt,
+    png,
+    table,
+)
 from spectUI.study_plots import grand_average_metric_figures, grand_average_spectra_figure
 from spectUI.theme.mpl_style import matplotlib_rc
 
-__all__ = ["EPOCHS_PER_TABLE", "KEY_METRICS", "grand_average_document"]
+__all__ = ["EPOCHS_PER_TABLE", "KEY_METRICS", "METRICS_PER_TABLE", "grand_average_document"]
 
 #: The metrics the report tabulates, in this order, when the study has them;
 #: every band power follows ``total_power``.  The CSV has all of them.
@@ -29,8 +38,10 @@ KEY_METRICS: tuple[str, ...] = (
     "mean_hr", "mean", "sdnn", "rmssd", "pnn50", "sd1", "sd2", "dfa_a1",
     "total_power", "lf_hf_ratio", "bp_sbp", "bp_dbp", "rsa", "pep",
 )
-#: Epoch columns per grand-average table; more epochs continue in the next one.
+#: Epoch columns per grand-average table (metrics as rows); more continue below.
 EPOCHS_PER_TABLE = 6
+#: Metric columns per grand-average table (epochs as rows); more continue below.
+METRICS_PER_TABLE = 5
 
 
 def _cell_name(group: str, session: str) -> str:
@@ -50,8 +61,10 @@ def _key_columns(results: StudyResults) -> list[str]:
     return out
 
 
-def grand_average_document(results: StudyResults, workspace: dict | None = None) -> ReportDocument:
-    """The grand-average report of *results* (*workspace*: the settings of the run)."""
+def grand_average_document(results: StudyResults, workspace: dict | None = None,
+                           layout: Layout = Layout.METRICS_AS_ROWS) -> ReportDocument:
+    """The grand-average report of *results* (*workspace*: the settings of the
+    run), in both layouts (*layout* shown first)."""
     rows = grand_averages(results)
     spectra = grand_average_spectra(results)
     power_unit = spectra[0].unit.replace("/Hz", "").strip() if spectra else "mMI²"
@@ -71,7 +84,7 @@ def grand_average_document(results: StudyResults, workspace: dict | None = None)
     design = results.design
     summary = design.summary()
     folder = design.folder.name
-    body = [
+    head = [
         f"<h1>Grand averages: {esc(folder)}</h1>",
         f'<p class="muted">spectHR · run {esc(results.started)}'
         f"{' to ' + esc(results.finished) if results.finished else ''} · "
@@ -85,20 +98,23 @@ def grand_average_document(results: StudyResults, workspace: dict | None = None)
         "<h2>Grand averages</h2>",
         '<p class="caption">Mean ± SD over persons (n); a person\'s recordings in one '
         "cell are averaged first. Every metric is in the CSV export.</p>",
-        _grand_tables(rows, keys, epochs, power_unit),
     ]
+    tail = []
     if "spectra.png" in figures:
-        body += ["<h2>Spectra</h2>", '<p><img src="spectra.png" width="900"></p>']
+        tail += ["<h2>Spectra</h2>", '<p><img src="spectra.png" width="900"></p>']
     metric_pages = [name for name in figures if name.startswith("metrics-")]
     if metric_pages:
-        body.append("<h2>Across epochs</h2>")
-        body += [f'<p><img src="{name}" width="900"></p>' for name in metric_pages]
-    body += ["<h2>Settings</h2>", _settings(workspace)]
+        tail.append("<h2>Across epochs</h2>")
+        tail += [f'<p><img src="{name}" width="900"></p>' for name in metric_pages]
+    tail += ["<h2>Settings</h2>", _settings(workspace)]
+    bodies = {mode: "\n".join([*head, _grand_tables(rows, keys, epochs, power_unit, mode),
+                                *tail]) for mode in Layout}
 
     quality_rows = _quality_rows(results)
     return ReportDocument(
         title=f"Grand averages: {folder}",
-        body="\n".join(body),
+        bodies=bodies,
+        layout=layout,
         figures=figures,
         tables={"grand_averages": (["group", "session", "epoch", "metric", "n", "mean", "sd",
                                     "sem", "median", "min", "max"], rows),
@@ -159,27 +175,26 @@ def _grand_cell(r: dict | None, decimals: int) -> str:
     return f'{fmt(r["mean"], decimals)}{spread} <span class="muted">({r["n"]})</span>'
 
 
-def _grand_tables(rows: list[dict], keys: list[str], epochs: list[str], power_unit: str) -> str:
-    """Per design cell, the key metrics by epoch, :data:`EPOCHS_PER_TABLE` epochs a table."""
+def _grand_tables(rows: list[dict], keys: list[str], epochs: list[str], power_unit: str,
+                  layout: Layout) -> str:
+    """Per design cell, the key metrics by epoch, turned by *layout*; a metric
+    without a value in the cell is left out."""
     by_cell: dict[tuple[str, str], dict[tuple[str, str], dict]] = defaultdict(dict)
     for r in rows:
         by_cell[(r["group"], r["session"])][(r["metric"], r["epoch"])] = r
     out = []
     for cell, values in by_cell.items():
+        shown = [k for k in keys if any((values.get((k, e)) or {}).get("n") for e in epochs)]
+        if not shown:
+            continue
+        infos = [metric_info(k) for k in shown]
+        cells = [[_grand_cell(values.get((k, epoch)), info.decimals)
+                  for k, info in zip(shown, infos)] for epoch in epochs]
         out.append(f"<h3>{esc(_cell_name(*cell))}</h3>")
-        for start in range(0, len(epochs), EPOCHS_PER_TABLE):
-            block = epochs[start:start + EPOCHS_PER_TABLE]
-            body = []
-            for key in keys:
-                found = [values.get((key, epoch)) for epoch in block]
-                if not any(r is not None and r["n"] for r in found):
-                    continue
-                info = metric_info(key)
-                body.append([esc(info.heading(power_unit)),
-                             *(_grand_cell(r, info.decimals) for r in found)])
-            if body:
-                out.append(table(["Metric", *block], body,
-                                 numeric=tuple(range(1, len(block) + 1))))
+        out.append(epoch_table(epochs, [info.heading(power_unit) for info in infos], cells,
+                               layout, numeric=range(len(shown)),
+                               max_epoch_columns=EPOCHS_PER_TABLE,
+                               max_field_columns=METRICS_PER_TABLE))
     return "".join(out) or '<p class="muted">No grand averages: no recording was analysed.</p>'
 
 

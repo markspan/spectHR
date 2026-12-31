@@ -4,7 +4,9 @@
 
 Shows a :class:`~spectUI.reports.document.ReportDocument` and saves it as a
 self-contained HTML page, as a PDF (A4, the same document as shown) or as
-its CSV tables.  The window is not modal: the recording stays at hand while
+its CSV tables.  A *Layout* box, worded as the Results table's, turns the
+epoch tables: metrics down the side with the epochs across, or the epochs
+down the side; the exports follow it.  The window is not modal: the recording stays at hand while
 the report is open.
 """
 from __future__ import annotations
@@ -14,16 +16,18 @@ from pathlib import Path
 from PySide6.QtCore import QMarginsF, QUrl
 from PySide6.QtGui import QImage, QPageLayout, QPageSize, QPdfWriter, QTextDocument
 from PySide6.QtWidgets import (
+    QComboBox,
     QDialog,
     QFileDialog,
     QHBoxLayout,
+    QLabel,
     QMessageBox,
     QPushButton,
     QTextBrowser,
     QVBoxLayout,
 )
 
-from spectUI.reports.document import ReportDocument
+from spectUI.reports.document import Layout, ReportDocument
 
 __all__ = ["ReportWindow", "write_pdf"]
 
@@ -66,6 +70,17 @@ class ReportWindow(QDialog):
         self.browser.setHtml(report.html)
 
         buttons = QHBoxLayout()
+        self.layout_box: QComboBox | None = None
+        if len(report.layouts) > 1:
+            self.layout_box = QComboBox(self)
+            self.layout_box.addItems([mode.value for mode in report.layouts])
+            self.layout_box.setCurrentText(report.layout.value)
+            self.layout_box.setToolTip("Metrics down the side with the epochs across, "
+                                       "or the epochs down the side")
+            self.layout_box.currentTextChanged.connect(lambda text: self.set_layout(Layout(text)))
+            buttons.addWidget(QLabel("Layout", self))
+            buttons.addWidget(self.layout_box)
+            buttons.addSpacing(12)
         for text, slot, tip in (
                 ("Save HTML…", self.save_html, "One self-contained page, figures included"),
                 ("Save PDF…", self.save_pdf, "An A4 PDF of the report as shown"),
@@ -82,6 +97,18 @@ class ReportWindow(QDialog):
         layout = QVBoxLayout(self)
         layout.addWidget(self.browser, 1)
         layout.addLayout(buttons)
+
+    def set_layout(self, layout: Layout) -> None:
+        """Show the report in *layout*, at the same place in the page."""
+        if layout is self.report.layout:
+            return
+        bar = self.browser.verticalScrollBar()
+        fraction = bar.value() / bar.maximum() if bar.maximum() else 0.0
+        self.report.layout = layout
+        self.browser.setHtml(self.report.html)
+        bar.setValue(round(fraction * bar.maximum()))
+        if self.layout_box is not None and self.layout_box.currentText() != layout.value:
+            self.layout_box.setCurrentText(layout.value)
 
     def _ask(self, caption: str, suffix: str, file_filter: str) -> Path | None:
         default = self._folder / f"{self.report.stem}{suffix}"
