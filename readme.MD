@@ -935,7 +935,7 @@ After R-peak detection, each inter-beat interval is classified before any metric
 
 ### Classification algorithm
 
-Let $\text{IBI}_i$ denote the $i$-th inter-beat interval and let $\bar{\text{IBI}}$ and $\sigma$ denote the **local** mean and standard deviation over a centred rolling window of $W$ beats. Classification proceeds as follows:
+Let $\text{IBI}_i$ denote the $i$-th inter-beat interval and let $\bar{\text{IBI}}$ and $\sigma$ denote the **local** mean and standard deviation over a centred rolling window of $W$ beats, **without interval $i$ itself**. Classification proceeds as follows:
 
 | Condition | Label |
 |-----------|-------|
@@ -951,9 +951,11 @@ Let $\text{IBI}_i$ denote the $i$-th inter-beat interval and let $\bar{\text{IBI
 
 | Parameter | Default | JSON key |
 |-----------|---------|----------|
-| Window length $`W`$ | 51 beats | `window_length` |
-| Threshold $`N`$ | 4.0 std | `n_std` |
-| TL ceiling $`T_{\max}`$ | 2.0 s | `max_ibi_sec` |
+| Window length $`W`$ | 20 beats | `window_length` |
+| Threshold $`N`$ | 3.0 std | `n_std` |
+| TL ceiling $`T_{\max}`$ | 2.5 s | `max_ibi_sec` |
+
+**Why the tested interval is left out.** An outlier that is part of its own window widens the limits it is judged by. In a window of 20 beats, two equal outliers can then never exceed 3 SD however large they are, so an interval split in two by an extra beat would go unflagged. CARSPAN leaves the tested interval out for the same reason. At the start and end of a recording the window shifts inwards, so that it always holds real neighbours; with fewer than half a window of valid neighbours nothing is flagged.
 
 ---
 <details>
@@ -972,7 +974,7 @@ CARSPAN computes its running statistics over a **causal** (backward-looking) win
 
 #### 3. Window unit: beats rather than seconds
 
-CARSPAN's window is defined in seconds; spectHR's in beats. For a resting heart rate of ~70 bpm, 51 beats ≈ 44 seconds, close to CARSPAN's default of 60 seconds. A beat-based window always contains the same number of statistical observations regardless of heart rate.
+CARSPAN's window is defined in seconds; spectHR's in beats. For a resting heart rate of ~70 bpm, 20 beats ≈ 17 seconds, more local than CARSPAN's default of 60 seconds. A beat-based window always contains the same number of statistical observations regardless of heart rate.
 
 #### 4. Successive difference criterion, not implemented
 

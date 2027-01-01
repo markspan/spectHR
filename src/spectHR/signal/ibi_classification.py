@@ -21,6 +21,62 @@ from spectHR.logger import logger
 
 __all__ = ["classify_ibi"]
 
+#: An interval must lie at least this far (s) beyond a threshold to be flagged.
+#: The SD of identical neighbours is zero, so without it the rounding error of a
+#: perfectly regular series would be flagged. 1 µs is far below any recording's
+#: timing resolution.
+_TOLERANCE_S = 1e-6
+
+
+def _neighbour_windows(values: np.ndarray, window_length: int) -> np.ndarray:
+    """One row per interval: its window of intervals, without the interval itself.
+
+    The window holds *window_length* intervals centred on the tested one. Near
+    the ends of the series it shifts inwards instead of being padded, so every
+    interval is compared with as many real neighbours as any other. A series
+    shorter than the window is one window.
+
+    Parameters
+    ----------
+    values : np.ndarray
+        Intervals, length N, with NaN where an interval may not contribute.
+    window_length : int
+        Window size in intervals, the tested interval included.
+
+    Returns
+    -------
+    np.ndarray
+        Shape ``(N, min(window_length, N))``, NaN at the tested interval.
+    """
+    n = values.size
+    width = min(window_length, n)
+    index = np.arange(n)
+    start = np.clip(index - window_length // 2, 0, n - width)
+    windows = np.lib.stride_tricks.sliding_window_view(values, width)[start]  # a copy
+    windows[index, index - start] = np.nan
+    return windows
+
+
+def _thresholds(
+    values: np.ndarray, window_length: int, n_std: float
+) -> tuple[np.ndarray, np.ndarray]:
+    """Lower and upper limit for each interval, from its neighbours only.
+
+    The limits are ``mean ± n_std * SD`` (population SD, as CARSPAN). They are
+    infinite, so that nothing is flagged, where fewer than half a window of
+    valid neighbours is left to estimate them from.
+    """
+    windows = _neighbour_windows(values, window_length)
+    enough = np.count_nonzero(~np.isnan(windows), axis=1) >= max(2, window_length // 2)
+    lower = np.full(values.size, -np.inf)
+    upper = np.full(values.size, np.inf)
+    if enough.any():
+        mean = np.nanmean(windows[enough], axis=1)
+        margin = n_std * np.nanstd(windows[enough], axis=1) + _TOLERANCE_S
+        lower[enough] = mean - margin
+        upper[enough] = mean + margin
+    return lower, upper
+
 
 def classify_ibi(
     ibi_sec: np.ndarray,
@@ -53,9 +109,9 @@ def classify_ibi(
     labels : np.ndarray
         Label array of the same length N. Modified in-place.
     window_length : int
-        Size of the centered rolling window in beats for local mean/std
-        computation. When ``N < window_length``, global statistics are
-        used instead (short-series fallback).
+        Size in beats of the centred rolling window for the local mean and
+        SD, the tested interval included. When ``N < window_length`` the whole
+        series is the window (short-series fallback).
         Loaded from ``workspace["CardioParameters"]["IbiClassification"]
         ["window_length"]``. Default 20, the application default
         (:class:`~spectHR.config.CardioParams`; a test keeps them equal).
@@ -73,19 +129,29 @@ def classify_ibi(
             exceeding *max_ibi_sec* as ``"TL"``.
     Step 2  Build *ibi_stats*: a copy of *ibi_sec* with T/TL intervals
             replaced by NaN so they do not bias rolling statistics.
-            The trailing sentinel NaN is replaced by the last valid IBI.
-    Step 3  Short-series fallback (N < window_length): use global
-            mean/std instead of rolling statistics.
-    Step 4  Rolling statistics: center a window of *window_length* beats
-            around each position using ``np.lib.stride_tricks``. Compute
-            nanmean and nanstd per window.
-    Step 5  Pointwise classification: each non-T/TL beat is labeled
+    Step 3  Limits: the mean and SD of each interval's neighbours, the
+            window of *window_length* beats around it **without the interval
+            itself**. Near the ends the window shifts inwards; a short series
+            (N < window_length) is one window.
+    Step 4  Pointwise classification: each non-T/TL beat is labeled
             ``"L"``, ``"S"``, or ``"N"`` based on its position relative
-            to the local thresholds.
+            to its limits.
+    Step 5  A short series stops here, without the sequence heuristics.
     Step 6  Sequence heuristics: a ``"S"`` followed immediately by
             ``"L"`` becomes ``"SL"``; a ``"S"``-``"N"``-``"S"`` triplet
             labels the first ``"S"`` as ``"SNS"``.
     Step 7  Log a per-label count summary at INFO level.
+
+    Notes
+    -----
+    The tested interval is left out of its own mean and SD, as in CARSPAN
+    (``TDataCorrect.SetRunningMeanAndStdDev``: "Exclude value at Index from
+    mean and SD calculation"). Included, an outlier widens the limits it is
+    judged by: in a window of 20, one outlier reaches at most 4.4 SD and two
+    equal ones at most 3.0 SD however large they are, so at the default of
+    3 SD the two halves of an interval split by an extra beat could never be
+    flagged. Other outliers in the window still widen the limits; CARSPAN also
+    leaves out the intervals it has already flagged, this classifier does not.
     """
     n = ibi_sec.size
     if n == 0:
@@ -101,44 +167,23 @@ def classify_ibi(
     ibi_stats = ibi_sec.astype(float, copy=True)
     ibi_stats[degenerate | too_long] = np.nan
 
-    # Replace the trailing NaN sentinel with the last valid IBI so rolling
-    # edge-padding does not pull the rightmost windows toward zero.
-    if ibi_stats.size >= 2 and np.isnan(ibi_stats[-1]):
-        last_valid = ibi_stats[~np.isnan(ibi_stats)]
-        if last_valid.size > 0:
-            ibi_stats[-1] = last_valid[-1]
-
-    if not np.any(~np.isnan(ibi_stats)):
+    if np.all(np.isnan(ibi_stats)):
         return
 
-    # Step 3: short-series fallback
-    if n < window_length:
-        mean = np.nanmean(ibi_stats)
-        std  = np.nanstd(ibi_stats)
-        lo   = mean - n_std * std
-        hi   = mean + n_std * std
-        for i in range(n):
-            if labels[i] in ("T", "TL"):
-                continue
-            labels[i] = "L" if ibi_sec[i] > hi else "S" if ibi_sec[i] < lo else "N"
-        return
+    # Step 3: limits from each interval's neighbours
+    lower, upper = _thresholds(ibi_stats, window_length, n_std)
 
-    # Step 4: rolling statistics (centered window, edge-padded)
-    half    = window_length // 2
-    padded  = np.pad(ibi_stats, (half, half), mode="edge")
-    windows = np.lib.stride_tricks.sliding_window_view(padded, window_length)
-    local_mean = np.nanmean(windows, axis=1)[:n]
-    local_std  = np.nanstd(windows,  axis=1)[:n]
-    lo = local_mean - n_std * local_std
-    hi = local_mean + n_std * local_std
-
-    # Step 5: pointwise classification
+    # Step 4: pointwise classification
     for i in range(n):
         if labels[i] in ("T", "TL"):
             continue
         labels[i] = (
-            "L" if ibi_sec[i] > hi[i] else "S" if ibi_sec[i] < lo[i] else "N"
+            "L" if ibi_sec[i] > upper[i] else "S" if ibi_sec[i] < lower[i] else "N"
         )
+
+    # Step 5: short-series fallback
+    if n < window_length:
+        return
 
     # Step 6: sequence heuristics
     for i in range(n - 1):

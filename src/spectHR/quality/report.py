@@ -252,7 +252,8 @@ def _settings(settings) -> dict[str, str]:
         "ECG prefilter": filter_text,
         "Refractory distance": f"{cardio.min_peak_distance_ms:g} ms",
         "Interval classification": (f"centred window of {cardio.window_length} beats, "
-                                    f"±{cardio.n_std:g} SD, maximum {cardio.max_ibi_sec:g} s"),
+                                    f"tested interval left out, ±{cardio.n_std:g} SD, "
+                                    f"maximum {cardio.max_ibi_sec:g} s"),
         "SD divisor": "N − 1" if view.sd_ddof else "N",
     }
 

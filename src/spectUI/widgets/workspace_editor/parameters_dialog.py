@@ -127,7 +127,8 @@ _ENUM_CHOICES: dict[str, list[str]] = {
 _FIELD_HELP: dict[str, str] = {
     # Cardio: IBI classification / R-peak detection
     "window_length": "Beats in the centred rolling window used for the local IBI "
-                     "mean and SD that drive artefact classification.",
+                     "mean and SD that drive artefact classification. The tested "
+                     "interval itself is left out.",
     "n_std": "Threshold width in standard deviations: an IBI outside "
              "mean +/- n_std x SD is flagged short or long.",
     "max_ibi_sec": "Absolute ceiling in seconds; IBIs longer than this are labelled "

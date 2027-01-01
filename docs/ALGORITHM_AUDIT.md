@@ -124,6 +124,11 @@ design, not a compromise. Its strengths are real and specific:
 - **Local adaptivity.** A centred rolling window (default 20 beats) gives local
   mean/σ thresholds, so it tracks slow rate changes instead of applying one
   global cut-off.
+- **No self-masking.** The tested interval is left out of its own mean and σ, as
+  in CARSPAN. Up to 1.7.2 it was included, which hid most ectopic and extra
+  beats. Measured on 18 NSRDB records (first 30 min, 5 seeds, 0.5 % artefacts
+  added), old against new sensitivity: ectopic 36 → 74 %, extra 39 → 62 %,
+  missed 94 → 99.8 %; intervals flagged without cause 0.2 → 0.7 %.
 - **Robust statistics.** T (degenerate) and TL (too-long) intervals are
   excluded from the rolling statistics *before* the thresholds are computed, so
   a big artefact cannot inflate the window's σ and hide its neighbours, a

@@ -1026,8 +1026,10 @@ classifies beats as SHORT/LONG relative to `NSD * SD`, and interpolates
 replacement beats. The correction taxonomy (SHORT, LONG, SHORT-LONG, etc.) is
 stored in the EVT file alongside the data and is auditable.
 
-**spectHR:** Uses a beat-count-based rolling window (51 beats centred), with a
-fixed 4 sigma threshold. Labels are N/L/S/TL/SL/SNS/T. No automatic interpolation:
+**spectHR:** Uses a beat-count-based rolling window (20 beats centred by
+default), with a threshold of 3 SD by default. As in CARSPAN
+(`SetRunningMeanAndStdDev`), the tested interval is left out of its own mean and
+SD; unlike CARSPAN, intervals already flagged are not. Labels are N/L/S/TL/SL/SNS/T. No automatic interpolation:
 flagged beats are excluded from downstream analysis rather than replaced. The
 CARSPAN `TCorKind` taxonomy is not implemented.
 
