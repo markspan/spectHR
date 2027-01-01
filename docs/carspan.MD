@@ -1029,7 +1029,8 @@ stored in the EVT file alongside the data and is auditable.
 **spectHR:** Uses a beat-count-based rolling window (20 beats centred by
 default), with a threshold of 3 SD by default. As in CARSPAN
 (`SetRunningMeanAndStdDev`), the tested interval is left out of its own mean and
-SD; unlike CARSPAN, intervals already flagged are not. Labels are N/L/S/TL/SL/SNS/T. No automatic interpolation:
+SD, and the SD is at least 5 % of the mean; unlike CARSPAN, the SD has no maximum
+and intervals already flagged are not. Labels are N/L/S/TL/SL/SNS/T. No automatic interpolation:
 flagged beats are excluded from downstream analysis rather than replaced. The
 CARSPAN `TCorKind` taxonomy is not implemented.
 

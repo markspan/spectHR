@@ -955,7 +955,7 @@ Let $\text{IBI}_i$ denote the $i$-th inter-beat interval and let $\bar{\text{IBI
 | Threshold $`N`$ | 3.0 std | `n_std` |
 | TL ceiling $`T_{\max}`$ | 2.5 s | `max_ibi_sec` |
 
-**Why the tested interval is left out.** An outlier that is part of its own window widens the limits it is judged by. In a window of 20 beats, two equal outliers can then never exceed 3 SD however large they are, so an interval split in two by an extra beat would go unflagged. CARSPAN leaves the tested interval out for the same reason. At the start and end of a recording the window shifts inwards, so that it always holds real neighbours; with fewer than half a window of valid neighbours nothing is flagged.
+**Why the tested interval is left out.** An outlier that is part of its own window widens the limits it is judged by. In a window of 20 beats, two equal outliers can then never exceed 3 SD however large they are, so an interval split in two by an extra beat would go unflagged. CARSPAN leaves the tested interval out for the same reason. At the start and end of a recording the window shifts inwards, so that it always holds real neighbours; with fewer than half a window of valid neighbours nothing is flagged. The SD $\sigma$ counts as at least 5 % of the local mean, as in CARSPAN.
 
 ---
 <details>
@@ -980,9 +980,9 @@ CARSPAN's window is defined in seconds; spectHR's in beats. For a resting heart 
 
 CARSPAN also flags a beat if the *difference* between consecutive intervals ($`\text{IBI}_i - \text{IBI}_{i-1}`$) exceeds $`N_\text{SuD}`$ standard deviations of the successive difference series. spectHR does not implement this. The SL and SNS sequence labels already capture the most physiologically relevant abrupt patterns. Adding a separate threshold would introduce a second set of parameters that could conflict with the sequence labels in ambiguous cases.
 
-#### 5. Min/Max SD clipping, not implemented
+#### 5. SD clipping: the minimum only
 
-CARSPAN clips the standard deviation used for thresholding to a minimum of 5 % and a maximum of 15 % of the local mean IBI. spectHR relies instead on the user's choice of `n_std` and `max_ibi_sec`. The absolute ceiling guards the upper extreme; the 300 ms minimum peak distance guards the lower extreme.
+CARSPAN clips the standard deviation used for thresholding to a minimum of 5 % and a maximum of 15 % of the local mean IBI. spectHR applies the same minimum: in a very regular stretch the SD is close to zero, and even the smallest deviation would be flagged. With the default of 3 SD, an interval within 15 % of the local mean is therefore never flagged. The maximum is not applied; the absolute ceiling `max_ibi_sec` guards the upper extreme.
 
 #### 6. Automatic interpolation, not implemented
 

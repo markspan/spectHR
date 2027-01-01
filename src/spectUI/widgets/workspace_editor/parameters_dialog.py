@@ -130,7 +130,8 @@ _FIELD_HELP: dict[str, str] = {
                      "mean and SD that drive artefact classification. The tested "
                      "interval itself is left out.",
     "n_std": "Threshold width in standard deviations: an IBI outside "
-             "mean +/- n_std x SD is flagged short or long.",
+             "mean +/- n_std x SD is flagged short or long. The SD counts "
+             "as at least 5 % of the mean.",
     "max_ibi_sec": "Absolute ceiling in seconds; IBIs longer than this are labelled "
                    "too-long and excluded from the rolling statistics.",
     "min_peak_distance_ms": "Refractory period for R-peak detection: the minimum "

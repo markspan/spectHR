@@ -19,13 +19,12 @@ import numpy as np
 
 from spectHR.logger import logger
 
-__all__ = ["classify_ibi"]
+__all__ = ["MIN_SD_SHARE", "classify_ibi"]
 
-#: An interval must lie at least this far (s) beyond a threshold to be flagged.
-#: The SD of identical neighbours is zero, so without it the rounding error of a
-#: perfectly regular series would be flagged. 1 µs is far below any recording's
-#: timing resolution.
-_TOLERANCE_S = 1e-6
+#: The SD behind the limits is at least this share of the local mean, CARSPAN's
+#: ``MinSD`` of 5 %. Without it a very regular stretch, whose SD is close to
+#: zero, would have its smallest deviations flagged.
+MIN_SD_SHARE = 0.05
 
 
 def _neighbour_windows(values: np.ndarray, window_length: int) -> np.ndarray:
@@ -62,9 +61,10 @@ def _thresholds(
 ) -> tuple[np.ndarray, np.ndarray]:
     """Lower and upper limit for each interval, from its neighbours only.
 
-    The limits are ``mean ± n_std * SD`` (population SD, as CARSPAN). They are
-    infinite, so that nothing is flagged, where fewer than half a window of
-    valid neighbours is left to estimate them from.
+    The limits are ``mean ± n_std * SD`` (population SD, as CARSPAN), with an SD
+    of at least :data:`MIN_SD_SHARE` of the mean. They are infinite, so that
+    nothing is flagged, where fewer than half a window of valid neighbours is
+    left to estimate them from.
     """
     windows = _neighbour_windows(values, window_length)
     enough = np.count_nonzero(~np.isnan(windows), axis=1) >= max(2, window_length // 2)
@@ -72,7 +72,8 @@ def _thresholds(
     upper = np.full(values.size, np.inf)
     if enough.any():
         mean = np.nanmean(windows[enough], axis=1)
-        margin = n_std * np.nanstd(windows[enough], axis=1) + _TOLERANCE_S
+        sd = np.maximum(np.nanstd(windows[enough], axis=1), MIN_SD_SHARE * mean)
+        margin = n_std * sd
         lower[enough] = mean - margin
         upper[enough] = mean + margin
     return lower, upper
@@ -118,7 +119,9 @@ def classify_ibi(
         (:class:`~spectHR.config.CardioParams`; a test keeps them equal).
     n_std : float
         Threshold width in standard deviations: ``mean ± n_std * std``
-        defines the S/L boundaries. Default 3.0.
+        defines the S/L boundaries, with an SD of at least
+        :data:`MIN_SD_SHARE` of the mean. At the default of 3.0 an interval
+        within 15 % of the local mean is therefore never flagged.
     max_ibi_sec : float
         Absolute ceiling in seconds. IBIs longer than this are labeled
         ``"TL"`` before rolling statistics are computed, so large
@@ -132,7 +135,8 @@ def classify_ibi(
             replaced by NaN so they do not bias rolling statistics.
     Step 3  Limits: the mean and SD of each interval's neighbours, the
             window of *window_length* beats around it **without the interval
-            itself**. Near the ends the window shifts inwards; a short series
+            itself**, with an SD of at least MIN_SD_SHARE of the mean. Near
+            the ends the window shifts inwards; a short series
             (N < window_length) is one window.
     Step 4  Pointwise classification: each non-T/TL beat is labeled
             ``"L"``, ``"S"``, or ``"N"`` based on its position relative

@@ -55,6 +55,14 @@ def test_a_perfectly_regular_series_is_normal():
     assert set(_labels(np.diff(np.arange(200) * 0.8))) == {"N"}
 
 
+@pytest.mark.parametrize("change, label", [(0.14, "N"), (0.16, "L"), (-0.14, "N"), (-0.16, "S")])
+def test_the_sd_is_at_least_five_percent_of_the_mean(change, label):
+    """In a regular stretch 3 SD is 15 % of the mean, however small the real SD."""
+    ibi = np.full(60, 0.8)
+    ibi[30] *= 1 + change
+    assert _labels(ibi)[30] == label
+
+
 def test_a_short_series_is_judged_by_its_other_intervals():
     ibi = _series(15)
     ibi[7] = 1.8

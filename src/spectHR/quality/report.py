@@ -37,6 +37,7 @@ from spectHR._version import __version__
 from spectHR.config import WorkspaceView
 from spectHR.dataset.preprocessing import resolve_bp, resolve_ecg, resolve_icg, resolve_resp
 from spectHR.session import Events, Samples, Session
+from spectHR.signal.ibi_classification import MIN_SD_SHARE
 
 __all__ = [
     "CHECK",
@@ -252,7 +253,8 @@ def _settings(settings) -> dict[str, str]:
         "ECG prefilter": filter_text,
         "Refractory distance": f"{cardio.min_peak_distance_ms:g} ms",
         "Interval classification": (f"centred window of {cardio.window_length} beats, "
-                                    f"tested interval left out, ±{cardio.n_std:g} SD, "
+                                    f"tested interval left out, ±{cardio.n_std:g} SD "
+                                    f"(SD at least {MIN_SD_SHARE:.0%} of the mean), "
                                     f"maximum {cardio.max_ibi_sec:g} s"),
         "SD divisor": "N − 1" if view.sd_ddof else "N",
     }
