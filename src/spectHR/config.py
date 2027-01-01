@@ -12,9 +12,9 @@ spectrogram computations.
 
 The whole module is **Qt-free and UI-free**: it depends only on the
 standard library and ``spectHR.analysis``. It lives in ``spectHR`` (not
-``spectUI``) precisely so that scripts, the test-suite, and any headless
+``spectICL``) precisely so that scripts, the test-suite, and any headless
 caller can build a ``PsdMethod`` from a config dict *without* importing the
-Qt UI. The ``spectUI`` layer exposes these via :class:`~spectUI.parameters.Parameters`
+Qt UI. The ``spectICL`` layer exposes these via :class:`~spectICL.parameters.Parameters`
 typed properties.
 """
 from __future__ import annotations

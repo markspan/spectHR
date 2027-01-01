@@ -1,7 +1,7 @@
 # Copyright (C) 2025 Mark Span <m.m.span@rug.nl>
 # SPDX-License-Identifier: GPL-2.0-only
 """
-Tests for the icon set (``spectUI/resources/icons``) and its loader.
+Tests for the icon set (``spectICL/resources/icons``) and its loader.
 
 Two halves:
 
@@ -9,7 +9,7 @@ Two halves:
   two palette icon colours, every ``Icon.X`` referenced in the source exists,
   and every Alakazam-derived icon is credited;
 * an offscreen subprocess that renders every icon, since importing
-  ``spectUI`` pulls Qt, which must not enter the shared pytest process.
+  ``spectICL`` pulls Qt, which must not enter the shared pytest process.
 """
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-SRC = Path(__file__).resolve().parents[1] / "src" / "spectUI"
+SRC = Path(__file__).resolve().parents[1] / "src" / "spectICL"
 ICON_DIR = SRC / "resources" / "icons"
 
 _ICON_COLOUR = "#4a7fc9"   # PALETTE.icon
@@ -28,7 +28,7 @@ _ACCENT_COLOUR = "#d0454a"  # PALETTE.icon_accent
 
 
 def _enum_values() -> dict[str, str]:
-    """``{member: value}`` of ``spectUI.icons.Icon``, read statically."""
+    """``{member: value}`` of ``spectICL.icons.Icon``, read statically."""
     tree = ast.parse((SRC / "icons.py").read_text(encoding="utf-8"))
     for node in ast.walk(tree):
         if isinstance(node, ast.ClassDef) and node.name == "Icon":
@@ -37,7 +37,7 @@ def _enum_values() -> dict[str, str]:
                 for stmt in node.body
                 if isinstance(stmt, ast.Assign) and isinstance(stmt.value, ast.Constant)
             }
-    raise AssertionError("Icon enum not found in spectUI/icons.py")
+    raise AssertionError("Icon enum not found in spectICL/icons.py")
 
 
 def test_icon_files_match_enum_one_to_one():
@@ -93,8 +93,8 @@ from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication
 
 app = QApplication.instance() or QApplication([])
-from spectUI.icons import Icon, icon_path, load_icon, recolour, render_pixmap
-from spectUI.theme import PALETTE
+from spectICL.icons import Icon, icon_path, load_icon, recolour, render_pixmap
+from spectICL.theme import PALETTE
 
 assert len(list(Icon)) == len({m.value for m in Icon})   # aliases collapse
 

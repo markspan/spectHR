@@ -1482,7 +1482,7 @@ The grid runs from $f_1 = 1/T$ to $f_{k_\text{max}} = \lceil f_\text{max} \cdot 
 
 #### Display grid and smoothing
 
-The compute layer always returns the **un-smoothed** resampled spectrum; the 3-point moving-average smoother lives in the plot widget (`spectUI.PSDPlotWidget._fetch`), applied only when the active CARSPAN method has `smooth_for_display = True`. This split lets the *same* `series.psd()` call drive both the on-screen curve and the band-power integration, without `smooth=True/False` bookkeeping at the compute level.
+The compute layer always returns the **un-smoothed** resampled spectrum; the 3-point moving-average smoother lives in the plot widget (`spectICL.PSDPlotWidget._fetch`), applied only when the active CARSPAN method has `smooth_for_display = True`. This split lets the *same* `series.psd()` call drive both the on-screen curve and the band-power integration, without `smooth=True/False` bookkeeping at the compute level.
 
 **Compute layer (`series.psd()`, `compute_carspan_psd`).** Native spectrum → bin-averaged onto the `freq_resolution` display grid (`Resample`, default 0.01 Hz). That's it: no MA. This mirrors the un-smoothed spectrum the manual integrates for band powers (§3.2):
 
@@ -1837,7 +1837,7 @@ Download `spectHR-macOS-vX.Y.Z.zip` from the [Releases](https://github.com/marks
 
 ## Contributing
 
-spectHR is written in pure Python. The analysis library (`src/spectHR/`) and the GUI (`src/spectUI/`) are kept separate so the library can be used independently in scripts.
+spectHR is written in pure Python. The analysis library (`src/spectHR/`) and the GUI (`src/spectICL/`) are kept separate so the library can be used independently in scripts.
 
 ### Using the library from Python
 

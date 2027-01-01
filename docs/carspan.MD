@@ -1008,7 +1008,7 @@ module.
 | `T_SpecAnalysis.pas` TSpecAnalysis | `src/spectHR/analysis/registry.py` | `@epoch_metric` registry | Ported | Declarative rather than imperative |
 | `T_CarspanParams.pas` CorrSpecs | `src/spectHR/session/_session.py`, `src/spectHR/config.py` | `AnalysisConfig`, `WorkspaceView` | Partial | Correction params not surfaced |
 | `T_Output.pas` CreateSpectralFunctionsNumerical | `src/spectHR/analysis/exporter.py` | `EpochExporter` | Ported | CSV + HDF5 instead of fixed-width .out |
-| `T_Output.pas` CreateSpectralProfilesProfile | `src/spectUI/widgets/results.py` | profile export | Partial | Profile export via CSV, not .pro INI format |
+| `T_Output.pas` CreateSpectralProfilesProfile | `src/spectICL/widgets/results.py` | profile export | Partial | Profile export via CSV, not .pro INI format |
 | `T_EventFile.pas` CalcDataColBPSYS/DIA | `src/spectHR/analysis/bp_metrics.py` | `bp_beat_parameters` | Ported | Per-beat systolic/diastolic extraction |
 | `T_EventFile.pas` CalcDataColRESPVO / CalcDataColRESMVO | `src/spectHR/analysis/respiration_metrics.py` | `resp_beat_parameters` (`resp_mvo`, `resp_svo`) | Ported | Breath phases (INH/EXH) come from `apply_breath_phases` in `dataset/preprocessing.py` |
 | `T_DataCorrect.pas` CheckFirstWindow | `src/spectHR/signal/ibi_classification.py` | `classify_ibi` (rolling window, ±3 SD) | Partial | Different algorithm: centred 20-beat window, not a TWL-length time window |

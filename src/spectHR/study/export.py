@@ -19,7 +19,7 @@ File                           Contents
 ``provenance.json``            spectHR version, settings, start and end time
 =============================  ==============================================
 
-Plots are drawn by the interface (``spectUI``), which keeps matplotlib out of
+Plots are drawn by the interface (``spectICL``), which keeps matplotlib out of
 this library.
 """
 from __future__ import annotations

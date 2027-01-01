@@ -9,7 +9,7 @@ Covers
     f_max derivation from bands, mean_convention selection,
     silent dropping of unknown JSON keys, missing-section fall-backs.
     Imported from the headless ``spectHR.config`` module so this test
-    stays Qt-free (``spectUI.workSpace`` re-exports the same function).
+    stays Qt-free (``spectICL.workSpace`` re-exports the same function).
 """
 from __future__ import annotations
 

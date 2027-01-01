@@ -170,7 +170,7 @@ def respiration_max(
 def _default_bands() -> Dict[str, BandSpec]:
     """Fallback band table used when no PsdMethod is supplied.
 
-    Matches the spectUI workspace defaults.
+    Matches the spectICL workspace defaults.
     """
     return {
         "FullRange": BandSpec(low=0.02, high=0.5),
@@ -189,7 +189,7 @@ def _default_bands() -> Dict[str, BandSpec]:
 class PsdMethod:
     """Full PSD configuration: which algorithm, with which options.
 
-    Built by the spectUI layer via :attr:`~spectUI.parameters.Parameters.psd_method`
+    Built by the spectICL layer via :attr:`~spectICL.parameters.Parameters.psd_method`
     and passed explicitly to ``PSDEngine.compute`` or ``compute_band_power_profile``.
     """
 

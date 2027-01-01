@@ -117,7 +117,7 @@ That sentence is the project's first principle. Practical consequences:
 ### 2.5 Configuration and single source of truth
 
 * Defaults live in **one place**. `_DEFAULT_WORKSPACE` in
-  `spectUI/workSpace.py` is canonical. Per-module dicts
+  `spectICL/workSpace.py` is canonical. Per-module dicts
   (`WELCH_PARAMS`, `LOMBSCARGLE_PARAMS`, `CARSPAN_PARAMS`,
   `HRV_FREQUENCY_BANDS`) are kept in lock-step via
   `update_params(...)`.
@@ -159,7 +159,7 @@ That sentence is the project's first principle. Practical consequences:
 * **`src/spectHR/`** is a pure-Python library. It must import
   cleanly *without* a Qt environment, GUI display, or any of the
   optional viewer dependencies. Tests run against this layer.
-* **`src/spectUI/`** is the GUI built on PySide6. Imports of
+* **`src/spectICL/`** is the GUI built on PySide6. Imports of
   `PySide6.*` belong here, not in `spectHR/`. The one historical
   exception (`evt_loader.py` needing `EventCodeWindow`) is resolved
   by importing it lazily inside the function that uses it.

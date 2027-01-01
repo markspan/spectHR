@@ -40,7 +40,7 @@ jobs:
 
       - name: Qt runtime libs
         # PySide6 loads these shared libraries at *import* time; without them
-        # `import spectUI` dies on `libEGL.so.1: cannot open shared object file`.
+        # `import spectICL` dies on `libEGL.so.1: cannot open shared object file`.
         run: |
           sudo apt-get update
           sudo apt-get install -y \
@@ -67,4 +67,4 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
         run: |
-          python -c "import spectHR, spectUI; print('imports OK')"
+          python -c "import spectHR, spectICL; print('imports OK')"

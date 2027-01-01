@@ -12,7 +12,7 @@ This is the algorithm half of that pipeline and lives in ``spectHR`` so it
 shares the same window arithmetic as :mod:`spectHR.analysis.profile` and
 stays usable headlessly. The display-only helpers (grid normalisation,
 epoch-relative time axis, surface downsampling) live with the renderers in
-``spectUI``.
+``spectICL``.
 
 Public surface
 --------------

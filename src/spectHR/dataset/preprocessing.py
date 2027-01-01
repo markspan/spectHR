@@ -400,7 +400,7 @@ def apply_beat_detection(session: Session, params: _ParamsLike = None) -> Sessio
     recordings), or that have no usable ECG, are returned unchanged.
 
     The work is O(n) over the recording; callers that must not block a UI
-    thread (e.g. ``spectUI.session_loader.LoadWorker``) run it on a background thread.
+    thread (e.g. ``spectICL.session_loader.LoadWorker``) run it on a background thread.
     """
     if session.events.get("hrv") is not None:
         return session

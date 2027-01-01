@@ -4,7 +4,7 @@
 The dock-protocol contract, checked against the real dock widgets.
 
 Subprocess-isolated (Qt must not enter the shared pytest process).  Verifies
-that the live docks satisfy :class:`~spectUI.dock_protocol.DataDock` (and the
+that the live docks satisfy :class:`~spectICL.dock_protocol.DataDock` (and the
 timeline docks :class:`TimelineDock`), that the optional capability protocols
 match the docks that carry those signals, that ``apply_config`` stores the
 config without reloading, and that ``DataCoordinator.register`` rejects a
@@ -21,11 +21,11 @@ from PySide6.QtWidgets import QApplication, QWidget
 
 app = QApplication.instance() or QApplication([])
 
-from spectUI.coordinator import DataChange, DataCoordinator
-from spectUI.dock_protocol import (
+from spectICL.coordinator import DataChange, DataCoordinator
+from spectICL.dock_protocol import (
     DataDock, EmitsAnnotation, EmitsEpochsChanged, EmitsPlotsExport, TimelineDock,
 )
-from spectUI.widgets import (
+from spectICL.widgets import (
     BPSeriesWidget, EpochEditorWidget, HRSeriesWidget, PoincareWidget,
     ResultsTableWidget,
 )

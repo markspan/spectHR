@@ -23,7 +23,7 @@ import numpy as np
 from PySide6.QtWidgets import QApplication
 
 from spectHR.session import Epoch, Events, Intervals, Samples, Session
-from spectUI.widgets import PrepPlotWidget
+from spectICL.widgets import PrepPlotWidget
 
 app = QApplication.instance() or QApplication([])
 

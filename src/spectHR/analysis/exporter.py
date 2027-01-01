@@ -66,7 +66,7 @@ class EpochExporter:
 
         Returns ``(timeseries, signal)``: the requested channel, but reverting
         to respiration when a BP input is requested on a recording without BP
-        (mirrors :class:`~spectUI.widgets.grid.transfer` so the export matches
+        (mirrors :class:`~spectICL.widgets.grid.transfer` so the export matches
         what the dock shows).
         """
         sig = str(input_signal).lower()

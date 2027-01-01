@@ -35,17 +35,17 @@ dev = [
 package-dir = { "" = "src" }
 
 [tool.setuptools.packages]
-find = { where = ["src"] , include = ["spectUI*", "spectHR*"]}
+find = { where = ["src"] , include = ["spectICL*", "spectHR*"]}
 
 [tool.setuptools.package-data]
-# Icons and images the UI loads at runtime (see spectUI/icons.py).
-spectUI = ["resources/*.png", "resources/icons/*.svg", "resources/icons/*.md"]
+# Icons and images the UI loads at runtime (see spectICL/icons.py).
+spectICL = ["resources/*.png", "resources/icons/*.svg", "resources/icons/*.md"]
 
 [tool.setuptools.dynamic]
 version = { attr = "spectHR._version.__version__" }
  
 [project.scripts]
-specthr = "spectUI.main_window:main"
+specthr = "spectICL.main_window:main"
 
 [project.urls]
 Homepage = "https://github.com/MarkSpan/spectHR"
@@ -68,12 +68,12 @@ ignore = [
     # (mousePressEvent, sizeHint, ...), so they cannot be snake_case.
     "N802",  # function name not lowercase
     "N815",  # mixedCase class attribute
-    # spectHR / spectUI are the deliberate brand / distribution package names.
+    # spectHR / spectICL are the deliberate brand / distribution package names.
     "N999",  # invalid module name
 ]
 
 [tool.ruff.lint.isort]
-known-first-party = ["spectHR", "spectUI"]
+known-first-party = ["spectHR", "spectICL"]
 
 [tool.ruff.lint.per-file-ignores]
 # Test idioms: semicolon setup (`a.show(); b.show()`), module aliases

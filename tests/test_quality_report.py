@@ -123,7 +123,7 @@ def test_rows_for_the_csv():
 
 
 def test_the_r_peak_editor_records_its_edits():
-    from spectUI.widgets.prep.rtop_controller import RTopController
+    from spectICL.widgets.prep.rtop_controller import RTopController
 
     session = _session(_beats())
     controller = RTopController(session)

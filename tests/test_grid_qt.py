@@ -19,8 +19,8 @@ from PySide6.QtWidgets import QApplication
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg as FigureCanvas
 
 from spectHR.session import Epoch, Events, Samples, Session
-from spectUI.parameters import Parameters
-from spectUI.widgets import (
+from spectICL.parameters import Parameters
+from spectICL.widgets import (
     ProfilePlotWidget, Spectrogram3DPlotWidget, SpectrogramPlotWidget,
     TransferPlotWidget, TransferProfilePlotWidget,
 )

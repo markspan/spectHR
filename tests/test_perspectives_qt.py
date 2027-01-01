@@ -3,7 +3,7 @@
 """
 Saved dock perspectives (named layouts) must survive across sessions: closing
 the app writes them to QSettings, the next launch reads them back.  This test
-round-trips a perspective through :class:`~spectUI.settings.AppSettings`.
+round-trips a perspective through :class:`~spectICL.settings.AppSettings`.
 
 Subprocess-isolated (Qt must not enter the shared pytest process); QSettings is
 redirected to a temp directory so the test never touches the real user state.
@@ -23,7 +23,7 @@ from PySide6.QtCore import QSettings
 from PySide6.QtWidgets import QApplication, QMainWindow
 
 from PySide6QtAds import CDockManager, CDockWidget, DockWidgetArea
-from spectUI.settings import AppSettings
+from spectICL.settings import AppSettings
 
 app = QApplication.instance() or QApplication([])
 

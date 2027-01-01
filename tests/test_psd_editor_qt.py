@@ -20,8 +20,8 @@ from PySide6.QtWidgets import QApplication, QComboBox
 
 app = QApplication.instance() or QApplication([])
 
-from spectUI.parameters import Parameters
-from spectUI.widgets.workspace_editor import ParametersEditorDialog
+from spectICL.parameters import Parameters
+from spectICL.widgets.workspace_editor import ParametersEditorDialog
 
 
 def build(method):

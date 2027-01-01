@@ -30,9 +30,9 @@ QSettings.setPath(QSettings.IniFormat, QSettings.UserScope, cfg)
 
 app = QApplication.instance() or QApplication([])
 
-import spectUI.main_window as mw
+import spectICL.main_window as mw
 from spectHR.session import Epoch, Events, Samples, Session
-from spectUI.docks import DOCK_BP
+from spectICL.docks import DOCK_BP
 
 w = mw.MainWindow()
 
@@ -82,7 +82,7 @@ assert set(report.report.figures) == {"tachogram.png", "flagged.png"}
 
 # The report turns its epoch tables as the Results table does, and the
 # exports follow the layout shown.
-from spectUI.reports.document import Layout, epoch_table
+from spectICL.reports.document import Layout, epoch_table
 assert report.layout_box is not None
 assert report.report.layout is Layout.METRICS_AS_ROWS
 across = report.browser.toHtml()

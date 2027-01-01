@@ -1,9 +1,9 @@
 # Copyright (C) 2025 Mark Span <m.m.span@rug.nl>
 # SPDX-License-Identifier: GPL-2.0-only
 """
-Offscreen tests for :mod:`spectUI.theme` (palette, stylesheets, plot style).
+Offscreen tests for :mod:`spectICL.theme` (palette, stylesheets, plot style).
 
-Runs in a fresh subprocess: importing ``spectUI`` pulls Qt, which must not enter
+Runs in a fresh subprocess: importing ``spectICL`` pulls Qt, which must not enter
 the shared pytest process (see ``test_headless_imports``).
 """
 from __future__ import annotations
@@ -19,9 +19,9 @@ from PySide6.QtGui import QPalette
 from PySide6.QtWidgets import QApplication, QMainWindow
 from PySide6QtAds import CDockManager
 
-from spectUI import theme
-from spectUI.theme import CATEGORICAL, PALETTE, SIGNALS, contrast_text, rgba
-from spectUI.theme.qt_style import app_stylesheet, dock_stylesheet, style_dock_manager
+from spectICL import theme
+from spectICL.theme import CATEGORICAL, PALETTE, SIGNALS, contrast_text, rgba
+from spectICL.theme.qt_style import app_stylesheet, dock_stylesheet, style_dock_manager
 
 # --- palette data ------------------------------------------------------------
 for obj in (PALETTE, SIGNALS):
@@ -79,7 +79,7 @@ assert matplotlib.rcParams["axes.grid"] is False   # docks own the grid toggle
 # Tile titles become Alakazam-style chips; untitled axes are left alone.
 from matplotlib.colors import to_hex
 from matplotlib.figure import Figure
-from spectUI.theme.mpl_style import style_title_chip
+from spectICL.theme.mpl_style import style_title_chip
 fig = Figure()
 titled, untitled = fig.add_subplot(121), fig.add_subplot(122)
 titled.set_title("epoch #1")

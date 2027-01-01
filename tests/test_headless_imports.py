@@ -4,7 +4,7 @@
 Headless-import guard.
 
 ``spectHR`` is the algorithm/computation library and must stay strictly
-separated from ``spectUI`` (the PySide6 Qt UI). Importing any part of
+separated from ``spectICL`` (the PySide6 Qt UI). Importing any part of
 ``spectHR`` must therefore **not** drag in the GUI stack, both for clean
 layering and because pulling PySide6 into a headless process is what
 historically caused the test suite to abort (a Qt init-order segfault when
@@ -25,7 +25,7 @@ import pytest
 
 # Top-level package names that must never appear in sys.modules after a
 # pure spectHR import.
-FORBIDDEN_ROOTS = ("PySide6", "shiboken6", "spectUI")
+FORBIDDEN_ROOTS = ("PySide6", "shiboken6", "spectICL")
 
 # The headless surface that must import Qt-free: the package root, the
 # config bridge, the analysis layer, the dataset, and every loader.
@@ -80,6 +80,6 @@ def test_headless_import_pulls_no_gui(mod: str) -> None:
     proc = _run_import_check(mod)
     assert proc.returncode == 0, (
         f"Importing {mod!r} pulled GUI modules into sys.modules, spectHR "
-        f"must stay headless and independent of spectUI/Qt.\n"
+        f"must stay headless and independent of spectICL/Qt.\n"
         f"{proc.stderr.strip()}"
     )

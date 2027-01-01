@@ -16,7 +16,7 @@ from spectHR.analysis.psd import BandSpec, PsdMethod
 from spectHR.session import Events
 
 # ---------------------------------------------------------------------------
-# Bands that match the spectUI workspace defaults
+# Bands that match the spectICL workspace defaults
 # ---------------------------------------------------------------------------
 
 WORKSPACE_BANDS = {

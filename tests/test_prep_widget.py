@@ -3,10 +3,10 @@
 """
 Tests for the pre-processing widget's headless helpers.
 
-The :mod:`spectUI.widgets.prep` package keeps its moving parts, window
+The :mod:`spectICL.widgets.prep` package keeps its moving parts, window
 state, navigation arithmetic, and R-peak editing, as small Qt-free
 objects so they can be reasoned about in isolation.  Importing them still
-pulls in the ``spectUI`` GUI package (and therefore the Qt + matplotlib
+pulls in the ``spectICL`` GUI package (and therefore the Qt + matplotlib
 stack), which must never enter the shared pytest process, doing so
 triggers the Qt init-order segfault that ``test_headless_imports`` exists
 to prevent.  So, like that module, these checks run in a **fresh
@@ -23,9 +23,9 @@ _DRIVER = r"""
 import numpy as np
 
 from spectHR.session import Events, Session
-from spectUI.widgets.prep.rtop_controller import RTopController
-from spectUI.widgets.timeline.navigation import TimelineNavigator
-from spectUI.widgets.timeline.state import WindowState, YAxisState
+from spectICL.widgets.prep.rtop_controller import RTopController
+from spectICL.widgets.timeline.navigation import TimelineNavigator
+from spectICL.widgets.timeline.state import WindowState, YAxisState
 
 
 def session_with_peaks(times):
@@ -144,7 +144,7 @@ assert after is not before and after.times.size == 4
 #  session with a device-suffixed ECG and an hrv channel.)
 from spectHR.config import CardioParams
 from spectHR.session import Samples
-from spectUI.widgets.prep.model import PrepModel
+from spectICL.widgets.prep.model import PrepModel
 
 fs = 130.0
 tt = np.arange(0.0, 20.0, 1.0 / fs)

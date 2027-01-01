@@ -20,8 +20,8 @@ from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QApplication, QWidget
 
 from spectHR.session import Epoch, Events, Samples, Session
-from spectUI.coordinator import DataChange, DataCoordinator
-from spectUI.widgets import HRSeriesWidget, PrepPlotWidget
+from spectICL.coordinator import DataChange, DataCoordinator
+from spectICL.widgets import HRSeriesWidget, PrepPlotWidget
 
 app = QApplication.instance() or QApplication([])
 

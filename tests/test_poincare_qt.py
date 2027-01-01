@@ -3,7 +3,7 @@
 """
 Offscreen tests for the Poincaré dock: the renderer and the widget's options.
 
-Subprocess-isolated (importing ``spectUI`` pulls Qt, which must not enter the
+Subprocess-isolated (importing ``spectICL`` pulls Qt, which must not enter the
 shared pytest process).
 """
 from __future__ import annotations
@@ -26,8 +26,8 @@ from matplotlib.patches import Ellipse, Polygon
 from spectHR.analysis import ecg_metrics
 from spectHR.analysis.poincare import poincare_cloud, poincare_geometry
 from spectHR.session import Epoch, Events, Session
-from spectUI.widgets.poincare import PoincareWidget
-from spectUI.widgets.poincare.drawing import (
+from spectICL.widgets.poincare import PoincareWidget
+from spectICL.widgets.poincare.drawing import (
     EpochLayer, PoincareView, draw_poincare, lag_label, marker_style, square_limits,
 )
 

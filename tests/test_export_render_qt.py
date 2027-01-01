@@ -22,9 +22,9 @@ from PySide6.QtWidgets import QApplication
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg as Canvas
 
 from spectHR.session import Epoch, Events, Session
-from spectUI.coordinator import DataChange, DataCoordinator
-from spectUI.parameters import Parameters
-from spectUI.widgets import PSDPlotWidget
+from spectICL.coordinator import DataChange, DataCoordinator
+from spectICL.parameters import Parameters
+from spectICL.widgets import PSDPlotWidget
 
 app = QApplication.instance() or QApplication([])
 

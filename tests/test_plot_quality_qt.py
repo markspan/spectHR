@@ -8,7 +8,7 @@ the timelines, a misaligned breathing axis, epoch colours that differed
 between docks, a Bode title pushed out of its tile, a gain axis set by a
 spike outside every band, a spectrogram without a colour bar.
 
-Subprocess-isolated (importing ``spectUI`` pulls Qt, which must not enter the
+Subprocess-isolated (importing ``spectICL`` pulls Qt, which must not enter the
 shared pytest process).
 """
 from __future__ import annotations
@@ -24,14 +24,14 @@ import numpy as np
 from PySide6.QtWidgets import QApplication
 
 app = QApplication.instance() or QApplication([])
-from spectUI.theme import apply_theme
+from spectICL.theme import apply_theme
 apply_theme(app)
 
 from matplotlib.figure import Figure
 from spectHR.session import Epoch, Events, Samples, Session
-from spectUI.common.axis_format import compact_number
-from spectUI.parameters import Parameters
-from spectUI.theme import epoch_colours, categorical
+from spectICL.common.axis_format import compact_number
+from spectICL.parameters import Parameters
+from spectICL.theme import epoch_colours, categorical
 
 # --- compact tick labels ---------------------------------------------------------
 assert compact_number(150000) == "150k" and compact_number(2500) == "2.5k"
@@ -60,7 +60,7 @@ session = Session(
 params = Parameters.default()
 
 # --- timelines: tick labels inside the figure, twin axis aligned ---------------------
-from spectUI.widgets import HRSeriesWidget, PrepPlotWidget, EpochEditorWidget
+from spectICL.widgets import HRSeriesWidget, PrepPlotWidget, EpochEditorWidget
 hr = HRSeriesWidget()
 hr.resize(700, 400)
 hr.show()
@@ -110,7 +110,7 @@ for name, bar in zip(rows, bars):
     assert to_hex(bar.get_facecolor()) == colours[name], name
 
 # --- Bode tile: one-line title with the epoch, gain scaled to the bands --------------
-from spectUI.widgets.grid.transfer import TransferPlotWidget
+from spectICL.widgets.grid.transfer import TransferPlotWidget
 tw = TransferPlotWidget()
 tw._session = session
 tw._resolve(params)
@@ -129,14 +129,14 @@ assert fig.get_supxlabel(), "open-loop caveat is a figure footnote"
 assert fig.get_layout_engine() is not None
 
 # --- grid tiles use the constrained layout engine --------------------------------------
-from spectUI.widgets.grid.base import EpochGridView
-from spectUI.widgets.grid.spectrogram import Spectrogram3DPlotWidget, SpectrogramPlotWidget
+from spectICL.widgets.grid.base import EpochGridView
+from spectICL.widgets.grid.spectrogram import Spectrogram3DPlotWidget, SpectrogramPlotWidget
 assert EpochGridView.TILE_LAYOUT == "constrained"
 assert Spectrogram3DPlotWidget.TILE_LAYOUT is None
 
 # --- spectrogram tile: colour bar, band edges, grey "no data" --------------------------
 from spectHR.analysis.spectrogram import SpectrogramData
-from spectUI.theme import PALETTE
+from spectICL.theme import PALETTE
 sw = SpectrogramPlotWidget()
 sw._resolve(params)
 grid = np.random.default_rng(0).random((60, 40))

@@ -3,7 +3,7 @@
 """
 Exported SVGs scale to fill a browser window.
 
-Subprocess-isolated (importing spectUI pulls Qt).  ``_make_svg_responsive``
+Subprocess-isolated (importing spectICL pulls Qt).  ``_make_svg_responsive``
 replaces matplotlib's fixed pt width/height on the root <svg> with 100% so a
 browser scales the figure to the viewport, keeping (or synthesising) a viewBox.
 """
@@ -17,7 +17,7 @@ _DRIVER = r"""
 import tempfile
 from pathlib import Path
 
-from spectUI.plot_export import _make_svg_responsive
+from spectICL.plot_export import _make_svg_responsive
 
 d = Path(tempfile.mkdtemp())
 
@@ -56,8 +56,8 @@ assert p3.read_text(encoding="utf-8") == "not an svg"
 # --- line/font scaling: applied within the context, restored on exit --------
 from matplotlib.figure import Figure
 
-from spectUI.parameters import Parameters
-from spectUI.plot_export import _scaled_line_and_font
+from spectICL.parameters import Parameters
+from spectICL.plot_export import _scaled_line_and_font
 
 fig = Figure(figsize=(3.2, 2.4))
 ax = fig.add_subplot(111)

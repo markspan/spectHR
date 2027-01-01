@@ -46,16 +46,16 @@ def stub_event_code_window(monkeypatch):
         def exec(self) -> int:
             return 0
 
-    spectui  = types.ModuleType("spectUI")
-    spectui.__path__ = []
-    widgets  = types.ModuleType("spectUI.widgets")
+    specticl  = types.ModuleType("spectICL")
+    specticl.__path__ = []
+    widgets  = types.ModuleType("spectICL.widgets")
     widgets.__path__ = []
-    leaf     = types.ModuleType("spectUI.widgets.event_code_window")
+    leaf     = types.ModuleType("spectICL.widgets.event_code_window")
     leaf.EventCodeWindow = _FakeEventCodeWindow
 
-    monkeypatch.setitem(sys.modules, "spectUI",                          spectui)
-    monkeypatch.setitem(sys.modules, "spectUI.widgets",                  widgets)
-    monkeypatch.setitem(sys.modules, "spectUI.widgets.event_code_window",  leaf)
+    monkeypatch.setitem(sys.modules, "spectICL",                          specticl)
+    monkeypatch.setitem(sys.modules, "spectICL.widgets",                  widgets)
+    monkeypatch.setitem(sys.modules, "spectICL.widgets.event_code_window",  leaf)
     return _FakeEventCodeWindow
 
 

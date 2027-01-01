@@ -21,9 +21,9 @@ from PySide6.QtWidgets import QApplication, QTreeWidget
 
 data, preset, tmp = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])
 app = QApplication([])
-from spectUI.parameters import populate_tree
-from spectUI.study_controller import StudyWorker
-from spectUI.widgets.study_dialog import StudyDesignDialog
+from spectICL.parameters import populate_tree
+from spectICL.study_controller import StudyWorker
+from spectICL.widgets.study_dialog import StudyDesignDialog
 from spectHR.study import DESIGN_FILE, StudyDesign
 
 study = tmp / "study"
@@ -64,7 +64,7 @@ assert dialog.table.item(0, 5).text() == "automatic"
 # The signals dialog offers every channel and returns the choice.
 from spectHR.dataset import recording_choices
 from spectHR.dataset.signals import SignalSelection
-from spectUI.widgets.signals_dialog import SignalSelectionDialog
+from spectICL.widgets.signals_dialog import SignalSelectionDialog
 choices = recording_choices(study / "GR4T01.evt")
 sd = SignalSelectionDialog("GR4T01.evt", choices, SignalSelection())
 ecg = sd.combos["ecg"]
@@ -105,12 +105,12 @@ worker = StudyWorker(StudyDesign.load(study), json.loads(preset.read_text("utf-8
 worker.finished.connect(lambda path, res: report_run.append((path, res)))
 worker.run()
 assert report_run and report_run[0][0] is None
-from spectUI.reports.grand_average import grand_average_document
-from spectUI.reports.window import ReportWindow, write_pdf
+from spectICL.reports.grand_average import grand_average_document
+from spectICL.reports.window import ReportWindow, write_pdf
 document = grand_average_document(report_run[0][1], json.loads(preset.read_text("utf-8")))
 assert "spectra.png" in document.figures and "metrics-1.png" in document.figures
 assert "RMSSD" in document.body and "Data quality" in document.body
-from spectUI.reports.document import Layout
+from spectICL.reports.document import Layout
 assert set(document.layouts) == set(Layout)
 assert "RMSSD" in document.bodies[Layout.EPOCHS_AS_ROWS]
 window = ReportWindow(document, tmp)

@@ -195,7 +195,7 @@ falling back to respiration when no BP channel is present.
    (or `None`) when the epoch has too little data. For data-driven
    multi-column output use `@epoch_metric_group(columns=(ColumnPattern(...),))`.
 3. List it in the module's header docstring and run
-   `python -m spectUI.metric_docgen` to refresh the reference below.
+   `python -m spectICL.metric_docgen` to refresh the reference below.
 4. It now appears automatically, labelled and grouped, in the Results table
    and the CSV/HDF5 export, no wiring needed. Add a test under `tests/`;
    `tests/test_registry.py` fails on a built-in metric left undeclared.
@@ -223,8 +223,8 @@ algorithm call chain (most metrics are thin wrappers that delegate to a helper o
 a cached intermediate), and a link to the function that does the real
 computation. So the Results dock can deep-link a column header straight to its
 description, and from there to the maths. **This block is auto-generated** by the
-spectUI help tooling (the source linking is a presentation concern, not
-analysis): run `python -m spectUI.metric_docgen` to refresh it after changing a
+spectICL help tooling (the source linking is a presentation concern, not
+analysis): run `python -m spectICL.metric_docgen` to refresh it after changing a
 metric docstring or its delegation; a test keeps it in sync. Do not edit between
 the markers by hand.
 

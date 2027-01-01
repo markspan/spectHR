@@ -5,7 +5,7 @@ Tests for the ``CardioParameters`` workspace accessor.
 
 :class:`~spectHR.config.CardioParams` carries the ECG prefilter, R-peak
 detector, and IBI-classifier settings the pre-processing pipeline needs.
-These checks pin the defaults (which must match the spectUI workspace
+These checks pin the defaults (which must match the spectICL workspace
 defaults) and the round-trip from a raw workspace dict.
 """
 from __future__ import annotations

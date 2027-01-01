@@ -20,8 +20,8 @@ from PySide6.QtCore import QCoreApplication
 from PySide6.QtWidgets import QApplication
 
 from spectHR.session import Epoch, Events, Samples, Session
-from spectUI.parameters import Parameters
-from spectUI.widgets import (
+from spectICL.parameters import Parameters
+from spectICL.widgets import (
     BPSeriesWidget, PoincareWidget, PSDPlotWidget, ResultsTableWidget,
 )
 
@@ -73,7 +73,7 @@ assert n_pts0 > 10                                      # scatter drawn
 assert poin._table.rowCount() == len(session.epochs)
 
 # Add a beat to hrv, then refresh: the cloud must change.
-from spectUI.widgets.prep.rtop_controller import RTopController
+from spectICL.widgets.prep.rtop_controller import RTopController
 RTopController(session).add(3.33)
 poin.refresh()
 n_pts1 = sum(sc.get_offsets().shape[0] for sc in poin._scatters.values())
@@ -116,7 +116,7 @@ txt = poin._annotation_text("whole", 3)
 assert "whole" in txt and "IBI" in txt and f"{cloud.t[3]:.1f}" in txt
 
 # --- Epoch editor: bars render; edge-drag resizes; body-click toggles -------
-from spectUI.widgets import EpochEditorWidget
+from spectICL.widgets import EpochEditorWidget
 ed = EpochEditorWidget()
 ed.show()
 ed.set_session(session, None)
@@ -175,7 +175,7 @@ assert [n for n, _ in ed2._ordered_epochs()][-1] == "mid"   # ...appends at the 
 # --- Results table: metrics as rows (grouped), or epochs as rows -----------
 from PySide6.QtCore import Qt as _Qt
 from PySide6.QtGui import QGuiApplication
-from spectUI.widgets.results_model import Layout
+from spectICL.widgets.results_model import Layout
 res = ResultsTableWidget()
 res.show()
 res.set_session(session, None)

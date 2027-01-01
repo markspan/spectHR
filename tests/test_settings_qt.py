@@ -5,7 +5,7 @@ Settings live in one workspace file (``~/workspace.json``) that holds the
 analysis parameters *and* the working directories.  This test exercises the
 ``Parameters`` directory accessors and the save/load round-trip.
 
-Subprocess-isolated because importing ``spectUI`` pulls in Qt, which must not
+Subprocess-isolated because importing ``spectICL`` pulls in Qt, which must not
 enter the shared pytest process.
 """
 from __future__ import annotations
@@ -20,7 +20,7 @@ import json
 import tempfile
 from pathlib import Path
 
-from spectUI.parameters import Parameters
+from spectICL.parameters import Parameters
 
 # Directories are part of the workspace defaults now.
 p = Parameters.default()
@@ -53,7 +53,7 @@ assert q.data_dir == tmp / "data"
 assert q.psd_method.algorithm == "carspan_strict"
 
 # AppSettings is now window-state only, no directory / workspace-path API.
-from spectUI.settings import AppSettings
+from spectICL.settings import AppSettings
 assert not hasattr(AppSettings, "directories")
 assert not hasattr(AppSettings, "app_parameters_path")
 

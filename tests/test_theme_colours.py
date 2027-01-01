@@ -1,7 +1,7 @@
 # Copyright (C) 2025 Mark Span <m.m.span@rug.nl>
 # SPDX-License-Identifier: GPL-2.0-only
 """
-Every colour in ``spectUI`` must come from :mod:`spectUI.theme`.
+Every colour in ``spectICL`` must come from :mod:`spectICL.theme`.
 
 A static check over the source (``ast``, no imports, so it runs in-process
 without pulling Qt into pytest).  It fails on:
@@ -21,7 +21,7 @@ import ast
 import re
 from pathlib import Path
 
-SPECTUI = Path(__file__).resolve().parents[1] / "src" / "spectUI"
+SPECTICL = Path(__file__).resolve().parents[1] / "src" / "spectICL"
 
 #: Files allowed to hold colour strings, and why.
 ALLOWED: dict[str, str] = {
@@ -76,7 +76,7 @@ def _violations(path: Path) -> list[str]:
         if id(node) in docstrings:
             continue
         text = node.value
-        where = f"{path.relative_to(SPECTUI)}:{node.lineno}"
+        where = f"{path.relative_to(SPECTICL)}:{node.lineno}"
         if _HEX.search(text):
             found.append(f"{where}: hex colour in {text!r}")
         elif text.strip().lower() in _NAMED:
@@ -88,13 +88,13 @@ def _violations(path: Path) -> list[str]:
 
 def test_no_colour_literals_outside_theme():
     problems: list[str] = []
-    for path in sorted(SPECTUI.rglob("*.py")):
-        rel = path.relative_to(SPECTUI)
+    for path in sorted(SPECTICL.rglob("*.py")):
+        rel = path.relative_to(SPECTICL)
         if rel.parts[0] == "theme" or rel.as_posix() in ALLOWED:
             continue
         problems.extend(_violations(path))
     assert not problems, (
-        "Colour literals outside spectUI.theme; use a PALETTE / SIGNALS role:\n  "
+        "Colour literals outside spectICL.theme; use a PALETTE / SIGNALS role:\n  "
         + "\n  ".join(problems)
     )
 
@@ -112,12 +112,12 @@ def test_checker_catches_each_kind(tmp_path):
         'url = "README.md#csi"\n',
         encoding="utf-8",
     )
-    global SPECTUI
-    saved, SPECTUI = SPECTUI, tmp_path
+    global SPECTICL
+    saved, SPECTICL = SPECTICL, tmp_path
     try:
         found = _violations(sample)
     finally:
-        SPECTUI = saved
+        SPECTICL = saved
     kinds = [f.split(": ", 1)[1].split(" ")[0] for f in found]
     assert len(found) == 4, found
     assert kinds.count("hex") == 2 and kinds.count("named") == 1, found

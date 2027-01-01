@@ -1,10 +1,10 @@
 # Copyright (C) 2025 Mark Span <m.m.span@rug.nl>
 # SPDX-License-Identifier: GPL-2.0-only
 """
-Offscreen tests for the Results metric help links (``spectUI.metric_links``).
+Offscreen tests for the Results metric help links (``spectICL.metric_links``).
 
 Runs in a fresh subprocess (Qt must not enter the shared pytest process, per
-``test_headless_imports``; importing ``spectUI`` pulls Qt).  Covers column ->
+``test_headless_imports``; importing ``spectICL`` pulls Qt).  Covers column ->
 function resolution, the wrapper-to-algorithm call chain, the GitHub URLs, the
 description link still working with no checkout (the compiled-build case, where
 the source link is absent), and the README reference staying in sync with the
@@ -19,8 +19,8 @@ import sys
 _DRIVER = r"""
 import inspect
 
-import spectUI.metric_links as ML
-from spectUI import metric_docgen as DG
+import spectICL.metric_links as ML
+from spectICL import metric_docgen as DG
 from spectHR.analysis.registry import get_metric_groups, get_metrics
 
 names = {**get_metrics(), **get_metric_groups()}
@@ -78,7 +78,7 @@ readme = (root / ML.ANALYSIS_README).read_text(encoding="utf-8")
 assert DG.extract_section(readme) is not None, "README markers missing"
 assert DG.extract_section(readme).strip() == DG.render_section().strip(), (
     "analysis/README.md metric reference is stale; "
-    "run `python -m spectUI.metric_docgen`")
+    "run `python -m spectICL.metric_docgen`")
 for name in names:
     assert ("### %s\n" % name) in readme, name
 

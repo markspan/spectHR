@@ -24,11 +24,11 @@ permissions:
 env:
   PYTHON_VERSION: "3.14"
 
-  ENTRYPOINT: "src/spectUI/main_window.py"
+  ENTRYPOINT: "src/spectICL/main_window.py"
 
-  RESOURCES_SRC_DIR: "src/spectUI/resources"
-  # Next to the spectUI package, where spectUI/icons.py looks for the icons.
-  RESOURCES_DST_DIR: "spectUI/resources"
+  RESOURCES_SRC_DIR: "src/spectICL/resources"
+  # Next to the spectICL package, where spectICL/icons.py looks for the icons.
+  RESOURCES_DST_DIR: "spectICL/resources"
 
   WIN_ICON_ICO: "spectHR.ico"
 
@@ -253,7 +253,7 @@ jobs:
             --assume-yes-for-downloads
             --enable-plugin=pyside6
             --include-package=spectHR
-            --include-package=spectUI
+            --include-package=spectICL
             # scipy.signal -> scipy._lib._array_api -> the vendored
             # array_api_compat does `__import__(__package__ + ".fft")` and
             # `".linalg")` (the array_api_compat numpy backend), runtime-computed

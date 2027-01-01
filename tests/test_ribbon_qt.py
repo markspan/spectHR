@@ -1,8 +1,8 @@
 # Copyright (C) 2025 Mark Span <m.m.span@rug.nl>
 # SPDX-License-Identifier: GPL-2.0-only
 """
-Offscreen tests for the ribbon (``spectUI.ribbon``) and the command layout
-(``spectUI.actions`` / ``spectUI.commands``) in the main window.
+Offscreen tests for the ribbon (``spectICL.ribbon``) and the command layout
+(``spectICL.actions`` / ``spectICL.commands``) in the main window.
 
 Subprocess-isolated (Qt must not enter the shared pytest process), with
 ``HOME`` / ``USERPROFILE`` pointed at a temp dir so the default settings file
@@ -30,7 +30,7 @@ QStandardPaths.setTestModeEnabled(True)
 QSettings.setPath(QSettings.IniFormat, QSettings.UserScope, cfg)
 app = QApplication.instance() or QApplication([])
 
-from spectUI.ribbon import Ribbon, RibbonButton
+from spectICL.ribbon import Ribbon, RibbonButton
 
 # --- the generic widget ------------------------------------------------------
 r = Ribbon()
@@ -60,11 +60,11 @@ act.setEnabled(False)
 assert not button.isEnabled(), "button follows its action's enabled state"
 
 # --- the main window -----------------------------------------------------------
-import spectUI.main_window as mw
+import spectICL.main_window as mw
 from spectHR.session import Epoch, Events, Samples, Session
-from spectUI.actions import ACTIONS
-from spectUI.commands import RIBBON
-from spectUI.docks import DOCK_LOG, DOCK_PSD
+from spectICL.actions import ACTIONS
+from spectICL.commands import RIBBON
+from spectICL.docks import DOCK_LOG, DOCK_PSD
 
 w = mw.MainWindow()
 assert w._ribbon.keys() == [tab.key for tab in RIBBON]
@@ -81,7 +81,7 @@ for key, action in w._actions.items():
     assert action in w.actions(), f"{key}: its shortcut would not fire"
 
 # No menu bar off macOS: the ribbon carries every command.
-from spectUI.commands import NATIVE_MENU_BAR
+from spectICL.commands import NATIVE_MENU_BAR
 assert NATIVE_MENU_BAR == (sys.platform == "darwin")
 if not NATIVE_MENU_BAR:
     assert not w.menuBar().actions()

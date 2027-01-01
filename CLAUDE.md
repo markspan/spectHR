@@ -58,12 +58,12 @@ Ground-truth references for algorithm / feature parity, most authoritative first
 | Package | Role | May import |
 |---|---|---|
 | `src/spectHR/` | headless analysis library | numpy, scipy, **never Qt or matplotlib** |
-| `src/spectUI/` | PySide6 UI + matplotlib drawing | spectHR + Qt; **no analysis algorithms** |
+| `src/spectICL/` | PySide6 UI + matplotlib drawing | spectHR + Qt; **no analysis algorithms** |
 
 This is enforced by `tests/test_headless_imports.py` (importing Qt into the
 shared pytest process also segfaults, so keep it pure). When adding a feature:
-the *calculation* goes in spectHR, the *drawing/interaction* goes in spectUI,
-and the UI calls the library. spectUI may hold display-only maths (axis
+the *calculation* goes in spectHR, the *drawing/interaction* goes in spectICL,
+and the UI calls the library. spectICL may hold display-only maths (axis
 normalisation, downsampling for rendering) but never signal processing.
 
 ### The data model (`src/spectHR/session/`)
@@ -109,12 +109,12 @@ methods, `spectHR/analysis/psd/_registry.py`): engine dispatch, the settings
 dialog's method list and plot titles read it.
 
 > **`main` is the default and reference branch.** Releases are cut from it,
-> PRs target it, and in-app GitHub links (`spectUI/metric_links.py`) point at
+> PRs target it, and in-app GitHub links (`spectICL/metric_links.py`) point at
 > it. The old `V2` branch was retired and deleted from the remote; code comments
 > that say "the V2 way" describe the legacy behaviour the port reproduces, not a
 > branch you can read. Day-to-day work may land on `development` first.
 
-## UI layout (`src/spectUI/`)
+## UI layout (`src/spectICL/`)
 
 - `main_window.py`, wires every dock and holds the command slots;
   `session_loader.LoadWorker` runs `spectHR.dataset.load_recording` (load +
@@ -152,7 +152,7 @@ The look follows the sister project [Alakazam](https://github.com/markspan/alaka
   overrides `_shows_left_axis` / `_shows_right_axis`. In matplotlib 3.11
   `GridSpec.update` no longer moves existing axes, so set positions from the
   subplot spec. `tests/test_plot_quality_qt.py` pins the layout defects.
-- **Colour: `spectUI/theme/` only.** `palette.py` holds every colour by *role*
+- **Colour: `spectICL/theme/` only.** `palette.py` holds every colour by *role*
   (`PALETTE.primary`, `SIGNALS.heart_rate`, `categorical(i)`); `qt_style.py`
   builds the Fusion `QPalette`, app stylesheet and QtAds dock stylesheet;
   `mpl_style.py` the matplotlib defaults and `style_title_chip`. Never write a
@@ -160,7 +160,7 @@ The look follows the sister project [Alakazam](https://github.com/markspan/alaka
   named or plot-format colour outside the theme package. Need a new colour?
   Add a role. (Exception: the default *band* colours in `parameters.py` are user
   settings, allow-listed in that test.)
-- **Icons: `spectUI/icons.py`.** `load_icon(Icon.X)`; one `Icon` member per SVG
+- **Icons: `spectICL/icons.py`.** `load_icon(Icon.X)`; one `Icon` member per SVG
   in `resources/icons/` (24×24, stroke `#4a7fc9`, accent `#d0454a`, nothing
   else: the loader recolours those for the disabled state). Borrowed Alakazam
   icons are credited in `resources/icons/README.md`. No icon fonts.
@@ -195,7 +195,7 @@ apply_breath_phases        # INH/EXH from resp; per-epoch accel PCA when configu
 `recompute_breath_phases` re-runs breath detection when the respiration
 setting changes at runtime.
 
-## Studies (`spectHR/study/`, `spectUI/study_controller.py`)
+## Studies (`spectHR/study/`, `spectICL/study_controller.py`)
 
 The data folder is the study: the workspace list shows every file with a
 registered loader (`dataset.loaders.readable_files`; a `.nff` is hidden when
@@ -208,10 +208,10 @@ blank group never excludes). The within-subjects factor is the epoch labels.
 (`dataset.cache_path`) wins over the raw file; `aggregate.py` averages a
 person's recordings within a cell before averaging over persons;
 `export_study` writes the CSVs and JSON. The interface draws the PDFs
-(`spectUI/study_plots.py`, warm `GRAND_AVERAGE` theme colours) and runs the
+(`spectICL/study_plots.py`, warm `GRAND_AVERAGE` theme colours) and runs the
 export on a worker thread (`StudyController`).
 
-## Reports (`spectHR/quality/`, `spectUI/reports/`)
+## Reports (`spectHR/quality/`, `spectICL/reports/`)
 
 Two report commands, ribbon group *Reports*. **Data quality** (per recording):
 `spectHR.quality.quality_report(session, settings)` counts intervals per
@@ -220,7 +220,7 @@ and missing ECG per epoch, and gives a good/check/poor status with reasons
 (thresholds are module constants). These counts are deliberately *not*
 Results-table metrics. **Grand averages** (per study): `StudyController.report`
 runs `run_study` off-thread without exporting; each `RecordingResult` carries
-its `quality`. `spectUI/reports/` lays both out: builders return a
+its `quality`. `spectICL/reports/` lays both out: builders return a
 `ReportDocument` (themed HTML per `Layout`, the Results table's enum, + PNG
 figures + CSV tables; epoch tables go through `document.epoch_table`, which
 turns them), `ReportWindow` shows it non-modally with a *Layout* box and saves
@@ -246,7 +246,7 @@ tests can isolate to a temp `.ini`.
 - **Run tests:** `.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider`
   (Windows; the venv is `.venv`). Full suite is ~520 tests, runs in ~65 s.
   CI also runs `ruff check .`; keep it clean.
-- **Qt tests MUST be subprocess-isolated**, importing spectUI/Qt into the
+- **Qt tests MUST be subprocess-isolated**, importing spectICL/Qt into the
   shared pytest process segfaults. The `*_qt.py` tests build a session, render
   offscreen (`QT_QPA_PLATFORM=offscreen`) and assert inside a `subprocess`
   driver string. Follow that pattern for new UI tests; isolate `Path.home()`
