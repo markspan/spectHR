@@ -105,3 +105,20 @@ def test_classifier_defaults_match_the_application_defaults():
     defaults = {k: p.default for k, p in inspect.signature(classify_ibi).parameters.items()
                 if p.default is not inspect.Parameter.empty}
     assert defaults == CardioParams().classify_kwargs
+
+
+def test_a_repaired_interval_is_no_longer_excluded():
+    """Restoring a missed beat clears the "TL" that kept its interval out of the metrics."""
+    times = np.arange(60) * 1.3
+    missed = _ev(np.delete(times, 30)).reclassified()
+    assert missed.labels[29] == "TL"
+    repaired = missed.added(times[30]).reclassified()
+    assert set(repaired.labels[:-1]) == {"N"}
+
+
+def test_a_beat_added_at_the_end_frees_the_former_last_interval():
+    """The last beat has no interval ("T") until another beat follows it."""
+    times = np.arange(60) * 0.8
+    extended = _ev(times[:-1]).reclassified().added(times[-1]).reclassified()
+    assert set(extended.labels[:-1]) == {"N"}
+    assert extended.labels[-1] == "T"

@@ -107,7 +107,8 @@ def classify_ibi(
         Inter-beat intervals in seconds, length N. The last element is
         typically NaN (the per-beat alignment sentinel from ``Events.ibi``).
     labels : np.ndarray
-        Label array of the same length N. Modified in-place.
+        Label array of the same length N. Modified in-place; earlier labels
+        do not influence the result.
     window_length : int
         Size in beats of the centred rolling window for the local mean and
         SD, the tested interval included. When ``N < window_length`` the whole
@@ -165,7 +166,8 @@ def classify_ibi(
 
     # Step 2: IBI array for statistics (exclude T and TL)
     ibi_stats = ibi_sec.astype(float, copy=True)
-    ibi_stats[degenerate | too_long] = np.nan
+    excluded = degenerate | too_long
+    ibi_stats[excluded] = np.nan
 
     if np.all(np.isnan(ibi_stats)):
         return
@@ -173,9 +175,10 @@ def classify_ibi(
     # Step 3: limits from each interval's neighbours
     lower, upper = _thresholds(ibi_stats, window_length, n_std)
 
-    # Step 4: pointwise classification
+    # Step 4: pointwise classification. Decided by the interval, never by the
+    # label it came in with: a repaired interval must lose its "T" or "TL".
     for i in range(n):
-        if labels[i] in ("T", "TL"):
+        if excluded[i]:
             continue
         labels[i] = (
             "L" if ibi_sec[i] > upper[i] else "S" if ibi_sec[i] < lower[i] else "N"
